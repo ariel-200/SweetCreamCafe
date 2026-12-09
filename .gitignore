@@ -1,0 +1,23 @@
+# Compiled Java files
+/bin/
+*.class
+
+# Generated application logs
+/logs/
+*.log
+*.lck
+
+# Eclipse workspace metadata
+.metadata/
+
+# Local launch configurations
+*.launch
+
+# Credentials and environment configuration
+.env
+.env.*
+secrets.properties
+
+# Operating system files
+.DS_Store
+Thumbs.db

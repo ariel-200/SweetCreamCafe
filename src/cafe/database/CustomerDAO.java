@@ -106,6 +106,23 @@ public class CustomerDAO {
 	}
 
 	/**
+	 * Retrieves a specific customer by their unique email address. Returns null if
+	 * the customer does not exist.
+	 */
+	public Customer getCustomerByEmail(String email) throws SQLException {
+
+		List<Customer> customers = searchCustomers(email);
+
+		for (Customer customer : customers) {
+			if (customer.getEmail().equalsIgnoreCase(email)) {
+				return customer;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Checks whether a customer email already exists, optionally excluding a
 	 * specific customer ID.
 	 */

@@ -6,6 +6,10 @@ import java.util.List;
 
 import cafe.models.Customer;
 import cafe.models.MenuItem;
+import cafe.models.Order;
+import cafe.models.OrderItem;
+import cafe.models.SelectedCustomization;
+import cafe.services.CustomizationService;
 
 /**
  * Provides reusable console display and formatting methods for the Sweet Cream
@@ -167,6 +171,81 @@ public final class ConsoleDisplay {
 
 		System.out.println(
 				"Registered: " + customer.getCreatedAt().format(DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a")));
+	}
+
+	/**
+	 * Displays selected customizations for an order item. Quantities are displayed
+	 * only for quantity-based ingredients.
+	 */
+	public static void displaySelectedCustomizations(OrderItem item, String indent, boolean showCharges) {
+
+		CustomizationService customizationService = new CustomizationService();
+
+		for (SelectedCustomization customization : item.getCustomizations()) {
+
+			if (customization.getQuantity() > 0) {
+
+				String type = customization.getOption().getCustomizationType();
+
+				System.out.printf("%s%s: %s", indent, type, customization.getOption().getName());
+
+				if (customizationService.isQuantityBasedType(type)) {
+
+					System.out.print(" x" + customization.getQuantity());
+				}
+
+				if (showCharges && customization.getAdditionalCharge().signum() > 0) {
+
+					System.out.printf(" (+$%.2f)", customization.getAdditionalCharge());
+				}
+
+				System.out.println();
+			}
+		}
+	}
+
+	/**
+	 * Displays an individual order item with its selected customizations and
+	 * pricing.
+	 */
+	public static void displayOrderItemDetails(OrderItem item, int lineNumber) {
+
+		System.out.printf("%n%d. %d x %s%n", lineNumber, item.getQuantity(), item.getMenuItem().getName());
+
+		displaySelectedCustomizations(item, "   ", false);
+
+		System.out.printf("   Unit Price: $%.2f%n", item.getUnitPrice());
+
+		System.out.printf("   Line Total: $%.2f%n", item.getLineTotal());
+	}
+
+	/**
+	 * Displays customer information, itemized products, customizations, and order
+	 * totals.
+	 */
+	public static void displayOrderDetails(Order order) {
+
+		System.out.println("Customer: " + order.getCustomerName());
+
+		if (order.isEmpty()) {
+			System.out.println("The shopping cart is empty.");
+			return;
+		}
+
+		for (int i = 0; i < order.getItems().size(); i++) {
+
+			displayOrderItemDetails(order.getItems().get(i), i + 1);
+		}
+
+		printDivider("-", 60);
+
+		System.out.printf("Subtotal:    $%.2f%n", order.getSubtotal());
+
+		System.out.printf("Sales Tax:   $%.2f%n", order.getTaxAmount());
+
+		System.out.printf("Total:       $%.2f%n", order.getTotalAmount());
+
+		printDivider("=", 60);
 	}
 
 }

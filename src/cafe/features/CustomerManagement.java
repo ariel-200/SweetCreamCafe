@@ -65,9 +65,10 @@ public class CustomerManagement {
 
 	/**
 	 * Collects, validates, and confirms customer information before registering a
-	 * new customer.
+	 * new customer. Returns the registered customer or null if registration is
+	 * cancelled or unsuccessful.
 	 */
-	private void registerCustomer(Scanner scanner) {
+	public Customer registerCustomer(Scanner scanner) {
 
 		ConsoleDisplay.printHeading("REGISTER CUSTOMER", 40);
 
@@ -93,7 +94,7 @@ public class CustomerManagement {
 
 				System.out.println("\nCustomer registration cancelled.");
 
-				return;
+				return null;
 			}
 
 			// Insert the confirmed customer into the database.
@@ -101,13 +102,24 @@ public class CustomerManagement {
 
 				System.out.println("\nCustomer registered successfully.");
 
+				// Retrieve the newly registered customer for reuse.
+				Customer customer = customerDAO.getCustomerByEmail(email);
+
+				if (customer == null) {
+					System.out.println("Customer saved, but unable to retrieve details.");
+				}
+
+				return customer;
+
 			} else {
 				System.out.println("\nUnable to register customer.");
 			}
 
 		} catch (SQLException e) {
-			ErrorHandler.handleDatabaseError("Unable to register customer.", e);
+			ErrorHandler.handleDatabaseError("Unable to complete customer registration.", e);
 		}
+
+		return null;
 	}
 
 	/**

@@ -8,6 +8,9 @@ import cafe.models.Customer;
 import cafe.models.MenuItem;
 import cafe.models.Order;
 import cafe.models.OrderItem;
+import cafe.models.SavedOrder;
+import cafe.models.SavedOrder.SavedCustomization;
+import cafe.models.SavedOrder.SavedOrderItem;
 import cafe.models.SelectedCustomization;
 import cafe.services.CustomizationService;
 
@@ -174,32 +177,17 @@ public final class ConsoleDisplay {
 	}
 
 	/**
-	 * Displays selected customizations for an order item. Quantities are displayed
-	 * only for quantity-based ingredients.
+	 * Displays selected customizations for an order item.
 	 */
 	public static void displaySelectedCustomizations(OrderItem item, String indent, boolean showCharges) {
-
-		CustomizationService customizationService = new CustomizationService();
 
 		for (SelectedCustomization customization : item.getCustomizations()) {
 
 			if (customization.getQuantity() > 0) {
 
-				String type = customization.getOption().getCustomizationType();
-
-				System.out.printf("%s%s: %s", indent, type, customization.getOption().getName());
-
-				if (customizationService.isQuantityBasedType(type)) {
-
-					System.out.print(" x" + customization.getQuantity());
-				}
-
-				if (showCharges && customization.getAdditionalCharge().signum() > 0) {
-
-					System.out.printf(" (+$%.2f)", customization.getAdditionalCharge());
-				}
-
-				System.out.println();
+				displayCustomization(customization.getOption().getCustomizationType(),
+						customization.getOption().getName(), customization.getQuantity(),
+						customization.getAdditionalCharge(), indent, showCharges);
 			}
 		}
 	}
@@ -237,13 +225,124 @@ public final class ConsoleDisplay {
 			displayOrderItemDetails(order.getItems().get(i), i + 1);
 		}
 
+		displayOrderTotals(order.getSubtotal(), order.getTaxAmount(), order.getTotalAmount());
+	}
+
+	/**
+	 * Displays saved orders in a formatted summary table.
+	 */
+	public static void displayOrders(List<SavedOrder> orders, String heading) {
+
+		int width = 100;
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a");
+
+		printHeading(heading, width);
+
+		if (orders.isEmpty()) {
+			System.out.println("No matching orders found.");
+		} else {
+
+			printDivider("-", width);
+
+			System.out.printf("%-8s %-25s %-23s %-12s %-10s %-12s%n", "ID", "Customer", "Order Date", "Status",
+					"Payment", "Total");
+
+			printDivider("-", width);
+
+			for (SavedOrder order : orders) {
+
+				System.out.printf("%-8d %-25s %-23s %-12s %-10s %-12s%n", order.orderId(), order.customerName(),
+						order.orderDate().format(formatter), order.status(), order.paymentMethod(),
+						String.format("$%.2f", order.totalAmount()));
+			}
+		}
+
+		printDivider("=", width);
+		System.out.println("Total orders: " + orders.size());
+		printDivider("=", width);
+	}
+
+	/**
+	 * Displays the original details of a saved customer order.
+	 */
+	public static void displaySavedOrderDetails(SavedOrder order, List<SavedOrderItem> items) {
+
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a");
+
+		printHeading("ORDER #" + order.orderId(), 60);
+
+		System.out.println("Customer: " + order.customerName());
+		System.out.println("Status: " + order.status());
+		System.out.println("Order Date: " + order.orderDate().format(formatter));
+
+		if (order.completedAt() != null) {
+			System.out.println("Completed: " + order.completedAt().format(formatter));
+		}
+
 		printDivider("-", 60);
 
-		System.out.printf("Subtotal:    $%.2f%n", order.getSubtotal());
+		for (int i = 0; i < items.size(); i++) {
+			displaySavedOrderItem(items.get(i), i + 1);
+		}
 
-		System.out.printf("Sales Tax:   $%.2f%n", order.getTaxAmount());
+		displayOrderTotals(order.subtotal(), order.taxAmount(), order.totalAmount());
 
-		System.out.printf("Total:       $%.2f%n", order.getTotalAmount());
+		System.out.println("Payment Method: " + order.paymentMethod());
+		System.out.printf("Amount Received: $%.2f%n", order.amountReceived());
+		System.out.printf("Change Due: $%.2f%n", order.changeDue());
+
+		printDivider("=", 60);
+	}
+
+	/**
+	 * Displays a purchased product using its saved historical values.
+	 */
+	private static void displaySavedOrderItem(SavedOrderItem item, int lineNumber) {
+
+		System.out.printf("%n%d. %d x %s%n", lineNumber, item.quantity(), item.itemName());
+
+		for (SavedCustomization customization : item.customizations()) {
+
+			displayCustomization(customization.customizationType(), customization.customizationName(),
+					customization.quantity(), customization.chargedPrice(), "   ", false);
+		}
+
+		System.out.printf("   Unit Price: $%.2f%n", item.unitPrice());
+		System.out.printf("   Line Total: $%.2f%n", item.lineTotal());
+	}
+
+	/**
+	 * Provides consistent customization formatting for current and previously saved
+	 * orders.
+	 */
+	private static void displayCustomization(String type, String name, int quantity, BigDecimal charge, String indent,
+			boolean showCharges) {
+
+		CustomizationService customizationService = new CustomizationService();
+
+		System.out.printf("%s%s: %s", indent, type, name);
+
+		if (customizationService.isQuantityBasedType(type)) {
+			System.out.print(" x" + quantity);
+		}
+
+		if (showCharges && charge.signum() > 0) {
+			System.out.printf(" (+$%.2f)", charge);
+		}
+
+		System.out.println();
+	}
+
+	/**
+	 * Displays order totals consistently throughout the application.
+	 */
+	private static void displayOrderTotals(BigDecimal subtotal, BigDecimal tax, BigDecimal total) {
+
+		printDivider("-", 60);
+
+		System.out.printf("Subtotal:    $%.2f%n", subtotal);
+		System.out.printf("Sales Tax:   $%.2f%n", tax);
+		System.out.printf("Total:       $%.2f%n", total);
 
 		printDivider("=", 60);
 	}

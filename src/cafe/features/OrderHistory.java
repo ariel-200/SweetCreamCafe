@@ -1,59 +1,94 @@
 package cafe.features;
 
+import java.sql.SQLException;
 import java.util.Scanner;
+
+import cafe.database.OrderDAO;
+import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
+import cafe.utils.ConsoleDisplay;
+import cafe.utils.ConsoleSelector;
+import cafe.utils.ErrorHandler;
+import cafe.utils.InputValidator;
 
 /**
- * Manages completed customer orders, historical
- * purchases, and reordering functionality.
+ * Provides access to completed customer orders and their original purchase
+ * information.
  */
 public class OrderHistory {
 
-    private final ConsoleNav navigation = new ConsoleNav(
-        "ORDER HISTORY",
-        null,
-        "Return to Main Menu",
-        "View Completed Orders",
-        "Search Previous Orders",
-        "View Order Details",
-        "Reorder Previous Purchase"
-    );
+	private final OrderDAO orderDAO = new OrderDAO();
 
-    /**
-     * Handles employee selections for order history.
-     * Historical order retrieval and reordering will
-     * be implemented in future development phases.
-     */
-    public void start(Scanner scanner) {
+	private final ConsoleNav navigation = new ConsoleNav("ORDER HISTORY", null, "Return to Main Menu",
+			"View Completed Orders", "Search Previous Orders", "View Order Details");
 
-        navigation.display();
+	/**
+	 * Handles employee selections for order history.
+	 */
+	public void start(Scanner scanner) {
 
-        String choice;
+		navigation.display();
 
-        do {
-            choice = navigation.getSelection(scanner);
+		String choice;
 
-            switch (choice) {
-                case "1":
-                    // Retrieve completed orders from the database.
-                    System.out.println("View Completed Orders - Coming Soon!");
-                    break;
-                case "2":
-                    // Search historical orders using customer or order information.
-                    System.out.println("Search Previous Orders - Coming Soon!");
-                    break;
-                case "3":
-                    // Display products, customizations, and pricing.
-                    System.out.println("View Order Details - Coming Soon!");
-                    break;
-                case "4":
-                    // Create a new order based on a previous purchase.
-                    System.out.println("Reorder Previous Purchase - Coming Soon!");
-                    break;
-                case "0":
-                    break;
-            }
+		do {
+			choice = navigation.getSelection(scanner);
 
-        } while (!choice.equals("0"));
-    }
+			try {
+
+				switch (choice) {
+				case "1":
+					viewCompletedOrders();
+					break;
+				case "2":
+					searchPreviousOrders(scanner);
+					break;
+				case "3":
+					viewOrderDetails(scanner);
+					break;
+				case "0":
+					break;
+				}
+
+			} catch (SQLException e) {
+				ErrorHandler.handleDatabaseError("Unable to retrieve order history.", e);
+			}
+
+		} while (!choice.equals("0"));
+	}
+
+	/**
+	 * Displays all completed customer orders.
+	 */
+	private void viewCompletedOrders() throws SQLException {
+
+		ConsoleDisplay.displayOrders(orderDAO.getOrdersByStatus("Completed"), "COMPLETED ORDERS");
+	}
+
+	/**
+	 * Searches completed orders by customer name.
+	 */
+	private void searchPreviousOrders(Scanner scanner) throws SQLException {
+
+		ConsoleDisplay.printHeading("SEARCH PREVIOUS ORDERS", 40);
+
+		String customerName = InputValidator.getRequiredInput(scanner, "Enter customer name: ", 101);
+
+		ConsoleDisplay.displayOrders(orderDAO.searchOrders(customerName, "Completed"), "ORDER SEARCH RESULTS");
+	}
+
+	/**
+	 * Displays the original purchased products, customizations, and payment
+	 * information.
+	 */
+	private void viewOrderDetails(Scanner scanner) throws SQLException {
+
+		SavedOrder order = ConsoleSelector.selectOrder(scanner, orderDAO.getOrdersByStatus("Completed"),
+				"COMPLETED ORDERS");
+
+		if (order != null) {
+
+			ConsoleDisplay.displaySavedOrderDetails(order, orderDAO.getOrderItems(order.orderId()));
+		}
+	}
 }

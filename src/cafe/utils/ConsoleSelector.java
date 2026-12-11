@@ -9,6 +9,7 @@ import cafe.database.MenuItemDAO;
 import cafe.logging.ApplicationLogger;
 import cafe.models.Customer;
 import cafe.models.MenuItem;
+import cafe.models.SavedOrder;
 
 /**
  * Provides reusable console-based selection methods for records and options
@@ -127,6 +128,41 @@ public final class ConsoleSelector {
 
 			System.out.println("No matching customer found with that ID.");
 			System.out.println("Please enter a valid customer ID.");
+		}
+	}
+
+	/**
+	 * Displays matching saved orders and allows an employee to select an order by
+	 * its unique ID.
+	 */
+	public static SavedOrder selectOrder(Scanner scanner, List<SavedOrder> orders, String heading) {
+
+		ConsoleDisplay.displayOrders(orders, heading);
+
+		if (orders.isEmpty()) {
+			return null;
+		}
+
+		while (true) {
+
+			int orderId = InputValidator.getIntegerInput(scanner, "Enter order ID (0 to cancel): ", 0,
+					Integer.MAX_VALUE);
+
+			if (orderId == 0) {
+				return null;
+			}
+
+			for (SavedOrder order : orders) {
+
+				if (order.orderId() == orderId) {
+					return order;
+				}
+			}
+
+			ApplicationLogger.warning("Invalid order selection. ID: " + orderId);
+
+			System.out.println("No selectable order found with that ID.");
+			System.out.println("Please enter a valid order ID.");
 		}
 	}
 

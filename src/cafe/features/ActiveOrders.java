@@ -1,54 +1,145 @@
 package cafe.features;
 
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
+
+import cafe.database.OrderDAO;
+import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
+import cafe.utils.ConsoleDisplay;
+import cafe.utils.ConsoleSelector;
+import cafe.utils.ErrorHandler;
+import cafe.utils.InputValidator;
 
 /**
- * Manages active customer orders and tracks
- * their progress through the preparation process.
+ * Manages active customer orders and tracks their progress through the
+ * preparation process.
  */
 public class ActiveOrders {
 
-    private final ConsoleNav navigation = new ConsoleNav(
-        "ACTIVE ORDERS",
-        null,
-        "Return to Main Menu",
-        "View Pending Orders",
-        "View Preparing Orders",
-        "Update Order Status"
-    );
+	private final OrderDAO orderDAO = new OrderDAO();
 
-    /**
-     * Handles employee selections for active orders.
-     * Order retrieval and status updates will be
-     * implemented in future development phases.
-     */
-    public void start(Scanner scanner) {
+	private final ConsoleNav navigation = new ConsoleNav("ACTIVE ORDERS", null, "Return to Main Menu",
+			"View Pending Orders", "View Preparing Orders", "View Order Details", "Update Order Status");
 
-        navigation.display();
+	/**
+	 * Handles employee selections for active orders.
+	 */
+	public void start(Scanner scanner) {
 
-        String choice;
+		navigation.display();
 
-        do {
-            choice = navigation.getSelection(scanner);
+		String choice;
 
-            switch (choice) {
-                case "1":
-                    // Retrieve orders waiting to be prepared.
-                    System.out.println("View Pending Orders - Coming Soon!");
-                    break;
-                case "2":
-                    // Retrieve orders currently being prepared.
-                    System.out.println("View Preparing Orders - Coming Soon!");
-                    break;
-                case "3":
-                    // Update an order's preparation status.
-                    System.out.println("Update Order Status - Coming Soon!");
-                    break;
-                case "0":
-                    break;
-            }
+		do {
+			choice = navigation.getSelection(scanner);
 
-        } while (!choice.equals("0"));
-    }
+			try {
+
+				switch (choice) {
+				case "1":
+					viewOrders("Pending");
+					break;
+				case "2":
+					viewOrders("Preparing");
+					break;
+				case "3":
+					viewOrderDetails(scanner);
+					break;
+				case "4":
+					updateOrderStatus(scanner);
+					break;
+				case "0":
+					break;
+				}
+
+			} catch (SQLException e) {
+				ErrorHandler.handleDatabaseError("Unable to process active orders.", e);
+			}
+
+		} while (!choice.equals("0"));
+	}
+
+	/**
+	 * Displays orders with the requested preparation status.
+	 */
+	private void viewOrders(String status) throws SQLException {
+
+		ConsoleDisplay.displayOrders(orderDAO.getOrdersByStatus(status), status.toUpperCase() + " ORDERS");
+	}
+
+	/**
+	 * Retrieves orders that are still being processed.
+	 */
+	private List<SavedOrder> getActiveOrders() throws SQLException {
+
+		List<SavedOrder> orders = new ArrayList<>(orderDAO.getOrdersByStatus("Pending"));
+
+		orders.addAll(orderDAO.getOrdersByStatus("Preparing"));
+
+		return orders;
+	}
+
+	/**
+	 * Allows an employee to select an active order.
+	 */
+	private SavedOrder selectActiveOrder(Scanner scanner) throws SQLException {
+
+		return ConsoleSelector.selectOrder(scanner, getActiveOrders(), "ACTIVE ORDERS");
+	}
+
+	/**
+	 * Displays the purchased products, customizations, and payment information for
+	 * an active order.
+	 */
+	private void viewOrderDetails(Scanner scanner) throws SQLException {
+
+		SavedOrder order = selectActiveOrder(scanner);
+
+		if (order != null) {
+
+			ConsoleDisplay.displaySavedOrderDetails(order, orderDAO.getOrderItems(order.orderId()));
+		}
+	}
+
+	/**
+	 * Advances an order to its next preparation status after employee confirmation.
+	 */
+	private void updateOrderStatus(Scanner scanner) throws SQLException {
+
+		SavedOrder order = selectActiveOrder(scanner);
+
+		if (order == null) {
+			return;
+		}
+
+		String nextStatus = order.getNextStatus();
+
+		ConsoleDisplay.printHeading("UPDATE ORDER STATUS", 40);
+
+		System.out.println("Order ID: " + order.orderId());
+		System.out.println("Customer: " + order.customerName());
+		System.out.println("Current Status: " + order.status());
+		System.out.println("New Status: " + nextStatus);
+
+		ConsoleDisplay.printDivider("-", 40);
+
+		if (!InputValidator.confirmAction(scanner, "Confirm status update (Y/N): ")) {
+
+			System.out.println("Status update cancelled.");
+			return;
+		}
+
+		if (orderDAO.updateOrderStatus(order)) {
+
+			System.out.println("Order #" + order.orderId() + " successfully updated to " + nextStatus + ".");
+
+		} else {
+
+			System.out.println("Order status could not be updated.");
+			System.out.println("Please refresh the order list.");
+		}
+	}
 }

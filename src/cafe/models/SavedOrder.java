@@ -47,4 +47,13 @@ public record SavedOrder(int orderId, String customerName, LocalDateTime orderDa
 	public record SavedCustomization(String customizationType, String customizationName, int quantity,
 			BigDecimal chargedPrice) {
 	}
+
+	/**
+	 * Represents a full refund associated with a saved order. Preserves the
+	 * original refund transaction information.
+	 */
+	public record Refund(int refundId, int orderId, BigDecimal refundAmount, String refundMethod, String refundReason,
+			LocalDateTime refundDate) {
+	}
+
 }

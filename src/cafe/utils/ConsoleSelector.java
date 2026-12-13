@@ -10,6 +10,7 @@ import cafe.logging.ApplicationLogger;
 import cafe.models.Customer;
 import cafe.models.MenuItem;
 import cafe.models.SavedOrder;
+import cafe.services.OrderService;
 
 /**
  * Provides reusable console-based selection methods for records and options
@@ -163,6 +164,64 @@ public final class ConsoleSelector {
 
 			System.out.println("No selectable order found with that ID.");
 			System.out.println("Please enter a valid order ID.");
+		}
+	}
+
+	/**
+	 * Collects and confirms the information required to process a full refund.
+	 * Supports both active order cancellations and completed order refunds.
+	 */
+	public static void processOrderRefund(Scanner scanner, SavedOrder order, OrderService orderService)
+			throws SQLException {
+
+		// Allow the employee to cancel order selection.
+		if (order == null) {
+			return;
+		}
+
+		// Verify refund eligibility.
+		if (!orderService.canRefund(order)) {
+			System.out.println("This order is not eligible for a refund.");
+			return;
+		}
+
+		boolean cancellation = orderService.canCancel(order);
+		String action = cancellation ? "cancellation" : "refund";
+
+		// Display the original order and refund information.
+		ConsoleDisplay.printHeading(cancellation ? "CANCEL ORDER" : "REFUND ORDER", 40);
+
+		System.out.println("Order ID: " + order.orderId());
+		System.out.println("Customer: " + order.customerName());
+		System.out.println("Current Status: " + order.status());
+		System.out.println("New Status: " + (cancellation ? "Cancelled" : "Refunded"));
+		System.out.printf("Refund Amount: $%.2f%n", order.totalAmount());
+		System.out.println("Refund Method: " + order.paymentMethod());
+
+		ConsoleDisplay.printDivider("-", 40);
+
+		// Collect a required reason for the transaction.
+		String reason = InputValidator.getRequiredInput(scanner, "Enter " + action + " reason: ", 255);
+
+		// Require confirmation before processing the refund.
+		if (!InputValidator.confirmAction(scanner, "Confirm " + action + " (Y/N): ")) {
+
+			System.out.println("No changes were made to the order.");
+			return;
+		}
+
+		// Process the refund using the shared order service.
+		if (orderService.refundOrder(order, reason)) {
+
+			System.out.println(
+					"Order #" + order.orderId() + " successfully " + (cancellation ? "cancelled" : "refunded") + ".");
+
+			System.out.printf("Full refund of $%.2f processed via %s.%n", order.totalAmount(), order.paymentMethod());
+
+		} else {
+
+			System.out.println("Unable to process the " + action + ".");
+			System.out.println("Please refresh the order list.");
 		}
 	}
 

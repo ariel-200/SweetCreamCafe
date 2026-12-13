@@ -4,12 +4,15 @@ import java.sql.SQLException;
 import java.util.List;
 
 import cafe.database.CustomizationDAO;
+import cafe.database.OrderDAO;
 import cafe.logging.ApplicationLogger;
 import cafe.models.Customer;
 import cafe.models.CustomizationOption;
 import cafe.models.MenuItem;
 import cafe.models.Order;
 import cafe.models.OrderItem;
+import cafe.models.SavedOrder;
+import cafe.models.SavedOrder.Refund;
 
 /**
  * Coordinates order creation and shopping cart operations. Keeps ordering logic
@@ -19,13 +22,15 @@ public class OrderService {
 
 	private final CustomizationDAO customizationDAO;
 	private final CustomizationService customizationService;
+	private final OrderDAO orderDAO;
 
 	/**
-	 * Initializes the services required for order processing.
+	 * Initializes the services and database access required for order processing.
 	 */
 	public OrderService() {
 		this.customizationDAO = new CustomizationDAO();
 		this.customizationService = new CustomizationService();
+		this.orderDAO = new OrderDAO();
 	}
 
 	/**
@@ -126,6 +131,55 @@ public class OrderService {
 		order.clearItems();
 
 		ApplicationLogger.info("Unpaid order cancelled.");
+	}
+
+	/**
+	 * Determines whether a saved order is eligible for a full refund.
+	 */
+	public boolean canRefund(SavedOrder order) {
+
+		return order != null && (order.isActive() || "Completed".equals(order.status()));
+	}
+
+	/**
+	 * Determines whether a paid order can be cancelled before fulfillment.
+	 */
+	public boolean canCancel(SavedOrder order) {
+
+		return order != null && order.isActive();
+	}
+
+	/**
+	 * Processes a full refund for an eligible saved order. Active orders become
+	 * Cancelled and completed orders become Refunded.
+	 */
+	public boolean refundOrder(SavedOrder order, String reason) throws SQLException {
+
+		if (!canRefund(order)) {
+			throw new IllegalArgumentException("This order is not eligible for a refund.");
+		}
+
+		if (reason == null || reason.isBlank()) {
+			throw new IllegalArgumentException("A refund reason is required.");
+		}
+
+		if (reason.trim().length() > 255) {
+			throw new IllegalArgumentException("The refund reason cannot exceed 255 characters.");
+		}
+
+		return orderDAO.processRefund(order.orderId(), order.status(), reason.trim());
+	}
+
+	/**
+	 * Retrieves the recorded refund associated with a saved order.
+	 */
+	public Refund getRefund(SavedOrder order) throws SQLException {
+
+		if (order == null) {
+			throw new IllegalArgumentException("An order must be selected.");
+		}
+
+		return orderDAO.getRefund(order.orderId());
 	}
 
 	/**

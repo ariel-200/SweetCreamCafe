@@ -8,6 +8,7 @@ import java.util.Scanner;
 import cafe.database.OrderDAO;
 import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
+import cafe.services.OrderService;
 import cafe.utils.ConsoleDisplay;
 import cafe.utils.ConsoleSelector;
 import cafe.utils.ErrorHandler;
@@ -20,9 +21,11 @@ import cafe.utils.InputValidator;
 public class ActiveOrders {
 
 	private final OrderDAO orderDAO = new OrderDAO();
+	private final OrderService orderService = new OrderService();
 
 	private final ConsoleNav navigation = new ConsoleNav("ACTIVE ORDERS", null, "Return to Main Menu",
-			"View Pending Orders", "View Preparing Orders", "View Order Details", "Update Order Status");
+			"View Pending Orders", "View Preparing Orders", "View Order Details", "Update Order Status",
+			"Cancel Order");
 
 	/**
 	 * Handles employee selections for active orders.
@@ -50,6 +53,9 @@ public class ActiveOrders {
 					break;
 				case "4":
 					updateOrderStatus(scanner);
+					break;
+				case "5":
+					cancelOrder(scanner);
 					break;
 				case "0":
 					break;
@@ -142,4 +148,15 @@ public class ActiveOrders {
 			System.out.println("Please refresh the order list.");
 		}
 	}
+
+	/**
+	 * Allows an employee to cancel an active paid order and process a full refund.
+	 */
+	private void cancelOrder(Scanner scanner) throws SQLException {
+
+		SavedOrder order = selectActiveOrder(scanner);
+
+		ConsoleSelector.processOrderRefund(scanner, order, orderService);
+	}
+
 }

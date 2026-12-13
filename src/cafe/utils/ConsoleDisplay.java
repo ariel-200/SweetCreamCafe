@@ -9,6 +9,7 @@ import cafe.models.MenuItem;
 import cafe.models.Order;
 import cafe.models.OrderItem;
 import cafe.models.SavedOrder;
+import cafe.models.SavedOrder.Refund;
 import cafe.models.SavedOrder.SavedCustomization;
 import cafe.models.SavedOrder.SavedOrderItem;
 import cafe.models.SelectedCustomization;
@@ -290,6 +291,36 @@ public final class ConsoleDisplay {
 		System.out.println("Payment Method: " + order.paymentMethod());
 		System.out.printf("Amount Received: $%.2f%n", order.amountReceived());
 		System.out.printf("Change Due: $%.2f%n", order.changeDue());
+
+		printDivider("=", 60);
+	}
+
+	/**
+	 * Displays saved order details along with any associated refund.
+	 */
+	public static void displaySavedOrderDetails(SavedOrder order, List<SavedOrderItem> items, Refund refund) {
+
+		displaySavedOrderDetails(order, items);
+
+		if (refund != null) {
+			displayRefundDetails(refund);
+		}
+	}
+
+	/**
+	 * Displays the recorded details of a full refund.
+	 */
+	public static void displayRefundDetails(Refund refund) {
+
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a");
+
+		printHeading("REFUND DETAILS", 60);
+
+		System.out.println("Refund ID: " + refund.refundId());
+		System.out.printf("Refund Amount: $%.2f%n", refund.refundAmount());
+		System.out.println("Refund Method: " + refund.refundMethod());
+		System.out.println("Refund Reason: " + refund.refundReason());
+		System.out.println("Refund Date: " + refund.refundDate().format(formatter));
 
 		printDivider("=", 60);
 	}

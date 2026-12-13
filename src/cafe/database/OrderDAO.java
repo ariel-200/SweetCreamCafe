@@ -1,5 +1,6 @@
 package cafe.database;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,6 +16,7 @@ import cafe.models.Order;
 import cafe.models.OrderItem;
 import cafe.models.Payment;
 import cafe.models.SavedOrder;
+import cafe.models.SavedOrder.Refund;
 import cafe.models.SavedOrder.SavedCustomization;
 import cafe.models.SavedOrder.SavedOrderItem;
 import cafe.models.SelectedCustomization;
@@ -212,6 +214,16 @@ public class OrderDAO {
 	 */
 	public List<SavedOrder> getOrders(String status, Integer orderId, String customerName) throws SQLException {
 
+		return getOrders(status, orderId, customerName, false);
+	}
+
+	/**
+	 * Retrieves saved orders using optional status, order ID, customer name, and
+	 * refund filters.
+	 */
+	private List<SavedOrder> getOrders(String status, Integer orderId, String customerName, boolean refundedOnly)
+			throws SQLException {
+
 		StringBuilder sql = new StringBuilder("""
 				SELECT o.*,
 				    COALESCE(CONCAT(c.first_name, ' ', c.last_name), 'Guest') AS customer_name
@@ -238,6 +250,17 @@ public class OrderDAO {
 					 AND COALESCE(CONCAT(c.first_name, ' ', c.last_name), 'Guest') LIKE ?
 					""");
 			parameters.add("%" + customerName.trim() + "%");
+		}
+
+		// Include only orders with an associated refund when requested.
+		if (refundedOnly) {
+			sql.append("""
+					 AND EXISTS (
+					     SELECT 1
+					     FROM refunds r
+					     WHERE r.order_id = o.order_id
+					 )
+					""");
 		}
 
 		sql.append(" ORDER BY o.order_date DESC, o.order_id DESC");
@@ -280,6 +303,15 @@ public class OrderDAO {
 		List<SavedOrder> orders = getOrders(null, orderId, null);
 
 		return orders.isEmpty() ? null : orders.get(0);
+	}
+
+	/**
+	 * Retrieves all orders with an associated refund, including orders cancelled
+	 * before fulfillment.
+	 */
+	public List<SavedOrder> getRefundedOrders() throws SQLException {
+
+		return getOrders(null, null, null, true);
 	}
 
 	/**
@@ -414,6 +446,173 @@ public class OrderDAO {
 
 			return updated;
 		}
+	}
+
+	/**
+	 * Processes a full refund and updates the original order status within a single
+	 * database transaction.
+	 *
+	 * Active orders become Cancelled, while completed orders become Refunded.
+	 * Original order and payment information is preserved.
+	 */
+	public boolean processRefund(int orderId, String expectedStatus, String reason) throws SQLException {
+
+		// Validate the refund request.
+		if (orderId <= 0) {
+			throw new IllegalArgumentException("Invalid order ID.");
+		}
+
+		if (reason == null || reason.isBlank() || reason.trim().length() > 255) {
+			throw new IllegalArgumentException("A valid refund reason is required.");
+		}
+
+		String selectSql = """
+				SELECT status, total_amount, payment_method
+				FROM orders
+				WHERE order_id = ?
+				FOR UPDATE
+				""";
+
+		String insertSql = """
+				INSERT INTO refunds (
+				    order_id, refund_amount, refund_method, refund_reason
+				)
+				VALUES (?, ?, ?, ?)
+				""";
+
+		String updateSql = """
+				UPDATE orders
+				SET status = ?
+				WHERE order_id = ?
+				""";
+
+		try (Connection connection = DatabaseConnection.getConnection()) {
+
+			connection.setAutoCommit(false);
+
+			try {
+
+				String currentStatus;
+				String paymentMethod;
+				BigDecimal refundAmount;
+
+				// Lock and retrieve the original order to prevent
+				// simultaneous status changes or duplicate refunds.
+				try (PreparedStatement statement = connection.prepareStatement(selectSql)) {
+
+					statement.setInt(1, orderId);
+
+					try (ResultSet results = statement.executeQuery()) {
+
+						if (!results.next()) {
+							connection.rollback();
+							return false;
+						}
+
+						currentStatus = results.getString("status");
+						refundAmount = results.getBigDecimal("total_amount");
+						paymentMethod = results.getString("payment_method");
+					}
+				}
+
+				// Ensure the order status has not changed since employee confirmation.
+				if (!currentStatus.equals(expectedStatus)) {
+					connection.rollback();
+					return false;
+				}
+
+				// Determine the appropriate final order status.
+				String newStatus = switch (currentStatus) {
+				case "Pending", "Preparing" -> "Cancelled";
+				case "Completed" -> "Refunded";
+				default -> null;
+				};
+
+				// Reject orders that are not eligible for a refund.
+				if (newStatus == null) {
+					connection.rollback();
+					return false;
+				}
+
+				// Record the full refund using the original payment details.
+				try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
+
+					statement.setInt(1, orderId);
+					statement.setBigDecimal(2, refundAmount);
+					statement.setString(3, paymentMethod);
+					statement.setString(4, reason.trim());
+
+					if (statement.executeUpdate() != 1) {
+						throw new SQLException("Unable to save refund.");
+					}
+				}
+
+				// Update the original order without removing its history.
+				try (PreparedStatement statement = connection.prepareStatement(updateSql)) {
+
+					statement.setString(1, newStatus);
+					statement.setInt(2, orderId);
+
+					if (statement.executeUpdate() != 1) {
+						throw new SQLException("Unable to update order status.");
+					}
+				}
+
+				// Commit only after both operations succeed.
+				connection.commit();
+
+				ApplicationLogger.info("Order ID " + orderId + " successfully " + newStatus.toLowerCase()
+						+ ". Refund amount: $" + refundAmount);
+
+				return true;
+
+			} catch (SQLException | RuntimeException exception) {
+
+				// Roll back both operations if either operation fails.
+				try {
+					connection.rollback();
+
+				} catch (SQLException rollbackException) {
+					exception.addSuppressed(rollbackException);
+				}
+
+				ApplicationLogger.severe("Refund transaction failed: " + exception.getMessage());
+
+				throw exception;
+			}
+		}
+	}
+
+	/**
+	 * Retrieves the refund associated with an order. Returns null if no refund
+	 * exists.
+	 */
+	public Refund getRefund(int orderId) throws SQLException {
+
+		String sql = """
+				SELECT refund_id, order_id, refund_amount,
+				    refund_method, refund_reason, refund_date
+				FROM refunds
+				WHERE order_id = ?
+				""";
+
+		try (Connection connection = DatabaseConnection.getConnection();
+				PreparedStatement statement = connection.prepareStatement(sql)) {
+
+			statement.setInt(1, orderId);
+
+			try (ResultSet results = statement.executeQuery()) {
+
+				if (results.next()) {
+
+					return new Refund(results.getInt("refund_id"), results.getInt("order_id"),
+							results.getBigDecimal("refund_amount"), results.getString("refund_method"),
+							results.getString("refund_reason"), results.getTimestamp("refund_date").toLocalDateTime());
+				}
+			}
+		}
+
+		return null;
 	}
 
 }

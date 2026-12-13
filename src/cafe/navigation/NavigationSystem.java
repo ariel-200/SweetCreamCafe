@@ -10,15 +10,14 @@ import cafe.features.OrderHistory;
 import cafe.features.Reports;
 
 /**
- * Controls the main navigation of Sweet Cream Cafe. Directs employees to the
- * appropriate application features.
+ * Controls the console navigation of Sweet Cream Cafe. Directs employees to
+ * application features and supports switching to the graphical interface.
  */
 public class NavigationSystem {
 
-	private final Scanner scanner = new Scanner(System.in);
-
-	private final ConsoleNav mainNav = new ConsoleNav("SWEET CREAM CAFÉ", "Order Management System", "Exit",
-			"Menu Management", "Customer Management", "Create New Order", "Active Orders", "Order History", "Reports");
+	private final ConsoleNav mainNav = new ConsoleNav("SWEET CREAM CAFÉ", "Order Management System", "Exit Application",
+			"Menu Management", "Customer Management", "Create New Order", "Active Orders", "Order History", "Reports",
+			"Switch to Graphical Interface");
 
 	// Initialize application feature classes.
 	private final MenuManagement menuManagement = new MenuManagement();
@@ -29,49 +28,81 @@ public class NavigationSystem {
 	private final Reports reports = new Reports();
 
 	/**
-	 * Runs the application until the employee chooses to exit.
+	 * Runs the console interface until the employee chooses to switch interfaces or
+	 * exit the application.
+	 *
+	 * @return true to switch to the graphical interface, false to exit the
+	 *         application
 	 */
-	public void start() {
+	public boolean start(Scanner scanner) {
 
 		mainNav.display();
 
-		String choice;
+		while (true) {
 
-		do {
-			choice = mainNav.getSelection(scanner);
+			String choice = mainNav.getSelection(scanner);
 
 			switch (choice) {
+
 			case "1":
 				menuManagement.start(scanner);
-				mainNav.display();
 				break;
+
 			case "2":
 				customerManagement.start(scanner);
-				mainNav.display();
 				break;
+
 			case "3":
 				createOrder.start(scanner);
-				mainNav.display();
 				break;
+
 			case "4":
 				activeOrders.start(scanner);
-				mainNav.display();
 				break;
+
 			case "5":
 				orderHistory.start(scanner);
-				mainNav.display();
 				break;
+
 			case "6":
 				reports.start(scanner);
-				mainNav.display();
 				break;
+
+			case "7":
+				System.out.print("Switch to the graphical interface? (Y/N): ");
+
+				if (confirmSelection(scanner)) {
+					return true;
+				}
+
+				break;
+
 			case "0":
-				System.out.println("Thank you for using Sweet Cream Cafe!");
-				break;
+				return false;
 			}
 
-		} while (!choice.equals("0"));
+			mainNav.display();
+		}
+	}
 
-		scanner.close();
+	/**
+	 * Confirms an interface change before leaving the console.
+	 */
+	private boolean confirmSelection(Scanner scanner) {
+
+		while (true) {
+
+			String selection = scanner.nextLine().trim();
+
+			if (selection.equalsIgnoreCase("Y")) {
+				return true;
+			}
+
+			if (selection.equalsIgnoreCase("N")) {
+				return false;
+			}
+
+			System.out.print("Please enter Y or N: ");
+		}
 	}
 }

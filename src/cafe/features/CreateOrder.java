@@ -8,15 +8,18 @@ import java.util.Scanner;
 
 import cafe.database.CustomerDAO;
 import cafe.database.MenuItemDAO;
+import cafe.database.OrderDAO;
 import cafe.logging.ApplicationLogger;
 import cafe.models.Customer;
 import cafe.models.MenuItem;
 import cafe.models.Order;
 import cafe.models.OrderItem;
 import cafe.models.Payment;
+import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
 import cafe.services.CheckoutService;
 import cafe.services.OrderService;
+import cafe.services.OrderService.ReorderResult;
 import cafe.utils.ConsoleDisplay;
 import cafe.utils.ConsoleSelector;
 import cafe.utils.ErrorHandler;
@@ -30,6 +33,7 @@ public class CreateOrder {
 
 	private final CustomerDAO customerDAO = new CustomerDAO();
 	private final MenuItemDAO menuItemDAO = new MenuItemDAO();
+	private final OrderDAO orderDAO = new OrderDAO();
 	private final CustomerManagement customerManagement = new CustomerManagement();
 	private final OrderService orderService = new OrderService();
 	private final CheckoutService checkoutService = new CheckoutService();
@@ -39,6 +43,10 @@ public class CreateOrder {
 
 	private final ConsoleNav cartNavigation = new ConsoleNav("ORDER MANAGEMENT", null, "Cancel Order", "Add Product",
 			"View Shopping Cart", "Edit Order Item", "Remove Order Item", "Checkout");
+
+	private final ConsoleNav customerCartNavigation = new ConsoleNav("ORDER MANAGEMENT", null, "Cancel Order",
+			"Reorder Previous Order", "Add Product", "View Shopping Cart", "Edit Order Item", "Remove Order Item",
+			"Checkout");
 
 	private final ConsoleNav paymentNavigation = new ConsoleNav("PAYMENT METHOD", null, "Return to Order", "Cash",
 			"Card");
@@ -60,30 +68,35 @@ public class CreateOrder {
 				switch (choice) {
 
 				case "1":
-					// Select an existing active customer.
+					// Existing customers can reorder previous purchases.
 					customer = ConsoleSelector.selectCustomer(scanner, customerDAO, true);
 
 					if (customer != null) {
-						manageOrder(scanner, orderService.createOrder(customer));
+
+						// Only enable reordering when the customer has previous orders.
+						boolean allowReorder = !orderDAO.getPreviousOrdersByCustomer(customer.getCustomerId())
+								.isEmpty();
+
+						manageOrder(scanner, orderService.createOrder(customer), allowReorder);
 						return;
 					}
 
 					break;
 
 				case "2":
-					// Register and retrieve a new customer.
+					// Newly registered customers do not have previous purchases.
 					customer = customerManagement.registerCustomer(scanner);
 
 					if (customer != null) {
-						manageOrder(scanner, orderService.createOrder(customer));
+						manageOrder(scanner, orderService.createOrder(customer), false);
 						return;
 					}
 
 					break;
 
 				case "3":
-					// Create an order without a customer record.
-					manageOrder(scanner, orderService.createOrder(null));
+					// Guest orders cannot retrieve customer purchase history.
+					manageOrder(scanner, orderService.createOrder(null), false);
 					return;
 
 				case "0":
@@ -99,23 +112,39 @@ public class CreateOrder {
 	}
 
 	/**
-	 * Manages the shopping cart until checkout or cancellation.
+	 * Manages the shopping cart until checkout or cancellation. Existing customers
+	 * can also reorder previous purchases.
 	 */
-	private void manageOrder(Scanner scanner, Order order) {
+	private void manageOrder(Scanner scanner, Order order, boolean allowReorder) {
 
 		DrinkCustomization drinkCustomization = new DrinkCustomization(scanner);
 
+		// Select the appropriate navigation based on customer selection.
+		ConsoleNav orderNavigation = allowReorder ? customerCartNavigation : cartNavigation;
+
 		while (true) {
 
-			cartNavigation.display();
+			orderNavigation.display();
 
 			System.out.println("Customer: " + order.getCustomerName());
 			System.out.println("Products: " + order.getTotalQuantity());
 			System.out.printf("Current Total: $%.2f%n", order.getTotalAmount());
 
-			String choice = cartNavigation.getSelection(scanner);
+			String choice = orderNavigation.getSelection(scanner);
 
 			try {
+
+				// Handle reordering before processing standard cart operations.
+				if (allowReorder && choice.equals("1")) {
+
+					reorderPreviousOrder(scanner, order);
+					continue;
+				}
+
+				// Normalize customer menu selections to standard cart options.
+				if (allowReorder && !choice.equals("0")) {
+					choice = String.valueOf(Integer.parseInt(choice) - 1);
+				}
 
 				switch (choice) {
 
@@ -163,6 +192,58 @@ public class CreateOrder {
 				System.out.println(e.getMessage());
 			}
 		}
+	}
+
+	/**
+	 * Allows an existing customer to reorder a previous purchase. Restored products
+	 * are added to the current shopping cart.
+	 */
+	private void reorderPreviousOrder(Scanner scanner, Order order) throws SQLException {
+
+		// Retrieve previous orders belonging to the selected customer.
+		List<SavedOrder> previousOrders = orderDAO.getPreviousOrdersByCustomer(order.getCustomer().getCustomerId());
+
+		SavedOrder selectedOrder = ConsoleSelector.selectOrder(scanner, previousOrders, "CUSTOMER ORDER HISTORY");
+
+		if (selectedOrder == null) {
+			return;
+		}
+
+		// Display the original purchase before confirming the reorder.
+		ConsoleDisplay.displaySavedOrderDetails(selectedOrder, orderDAO.getOrderItems(selectedOrder.orderId()));
+
+		if (!InputValidator.confirmAction(scanner, "Add products from this order to the shopping cart (Y/N): ")) {
+
+			System.out.println("Reorder cancelled.");
+			return;
+		}
+
+		// Restore the selected purchase using current menu information.
+		ReorderResult result = orderService.reorderPreviousOrder(order, selectedOrder);
+
+		ConsoleDisplay.printHeading("REORDER SUMMARY", 40);
+
+		System.out.println("Original Order: #" + selectedOrder.orderId());
+
+		// Display any availability, customization, or pricing warnings.
+		for (String warning : result.warnings()) {
+			System.out.println("Warning: " + warning);
+		}
+
+		if (result.itemsAdded() == 0) {
+
+			System.out.println("No available products could be restored.");
+
+		} else {
+
+			System.out.println("Product lines added: " + result.itemsAdded());
+			System.out.println("Previous order successfully restored to the shopping cart.");
+
+			displayCart(order);
+		}
+
+		System.out.print("\nPress Enter to return to Order Management...");
+		scanner.nextLine();
 	}
 
 	/**

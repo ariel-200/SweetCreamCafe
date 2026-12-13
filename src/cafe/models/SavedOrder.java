@@ -8,9 +8,9 @@ import java.util.List;
  * Represents a saved customer order retrieved from the database. Preserves
  * original pricing, payment information, and order details.
  */
-public record SavedOrder(int orderId, String customerName, LocalDateTime orderDate, LocalDateTime completedAt,
-		String status, BigDecimal subtotal, BigDecimal taxAmount, BigDecimal totalAmount, String paymentMethod,
-		BigDecimal amountReceived, BigDecimal changeDue) {
+public record SavedOrder(int orderId, Integer customerId, String customerName, LocalDateTime orderDate,
+		LocalDateTime completedAt, String status, BigDecimal subtotal, BigDecimal taxAmount, BigDecimal totalAmount,
+		String paymentMethod, BigDecimal amountReceived, BigDecimal changeDue) {
 
 	/**
 	 * Determines whether an order is still being processed.
@@ -33,7 +33,7 @@ public record SavedOrder(int orderId, String customerName, LocalDateTime orderDa
 	/**
 	 * Represents a purchased product and its original pricing and customizations.
 	 */
-	public record SavedOrderItem(int orderItemId, String itemName, int quantity, BigDecimal basePrice,
+	public record SavedOrderItem(int orderItemId, int menuItemId, String itemName, int quantity, BigDecimal basePrice,
 			BigDecimal unitPrice, BigDecimal lineTotal, List<SavedCustomization> customizations) {
 
 		public SavedOrderItem {

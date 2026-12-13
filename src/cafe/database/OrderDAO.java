@@ -214,15 +214,15 @@ public class OrderDAO {
 	 */
 	public List<SavedOrder> getOrders(String status, Integer orderId, String customerName) throws SQLException {
 
-		return getOrders(status, orderId, customerName, false);
+		return getOrders(status, orderId, customerName, false, null, false);
 	}
 
 	/**
 	 * Retrieves saved orders using optional status, order ID, customer name, and
 	 * refund filters.
 	 */
-	private List<SavedOrder> getOrders(String status, Integer orderId, String customerName, boolean refundedOnly)
-			throws SQLException {
+	private List<SavedOrder> getOrders(String status, Integer orderId, String customerName, boolean refundedOnly,
+			Integer customerId, boolean previousOnly) throws SQLException {
 
 		StringBuilder sql = new StringBuilder("""
 				SELECT o.*,
@@ -261,6 +261,17 @@ public class OrderDAO {
 					     WHERE r.order_id = o.order_id
 					 )
 					""");
+		}
+
+		// Filter orders by the selected customer's unique ID.
+		if (customerId != null) {
+			sql.append(" AND o.customer_id = ?");
+			parameters.add(customerId);
+		}
+
+		// Exclude orders that are still being prepared or awaiting preparation.
+		if (previousOnly) {
+			sql.append(" AND o.status IN ('Completed', 'Cancelled', 'Refunded')");
 		}
 
 		sql.append(" ORDER BY o.order_date DESC, o.order_id DESC");
@@ -306,12 +317,24 @@ public class OrderDAO {
 	}
 
 	/**
-	 * Retrieves all orders with an associated refund, including orders cancelled
-	 * before fulfillment.
+	 * Retrieves all orders with associated refund records.
 	 */
 	public List<SavedOrder> getRefundedOrders() throws SQLException {
 
-		return getOrders(null, null, null, true);
+		return getOrders(null, null, null, true, null, false);
+	}
+
+	/**
+	 * Retrieves previous orders belonging to a specific customer, excluding orders
+	 * that are still active.
+	 */
+	public List<SavedOrder> getPreviousOrdersByCustomer(int customerId) throws SQLException {
+
+		if (customerId <= 0) {
+			throw new IllegalArgumentException("Invalid customer ID.");
+		}
+
+		return getOrders(null, null, null, false, customerId, true);
 	}
 
 	/**
@@ -323,14 +346,14 @@ public class OrderDAO {
 	}
 
 	/**
-	 * Converts a database record into a saved order model.
+	 * Converts a database record into a saved order.
 	 */
 	private SavedOrder mapSavedOrder(ResultSet results) throws SQLException {
 
 		Timestamp completedAt = results.getTimestamp("completed_at");
 
-		return new SavedOrder(results.getInt("order_id"), results.getString("customer_name"),
-				results.getTimestamp("order_date").toLocalDateTime(),
+		return new SavedOrder(results.getInt("order_id"), results.getObject("customer_id", Integer.class),
+				results.getString("customer_name"), results.getTimestamp("order_date").toLocalDateTime(),
 				completedAt == null ? null : completedAt.toLocalDateTime(), results.getString("status"),
 				results.getBigDecimal("subtotal"), results.getBigDecimal("tax_amount"),
 				results.getBigDecimal("total_amount"), results.getString("payment_method"),
@@ -343,7 +366,7 @@ public class OrderDAO {
 	public List<SavedOrderItem> getOrderItems(int orderId) throws SQLException {
 
 		String sql = """
-				SELECT order_item_id, item_name, quantity,
+				SELECT order_item_id, menu_item_id, item_name, quantity,
 				    base_price, unit_price, line_total
 				FROM order_items
 				WHERE order_id = ?
@@ -363,10 +386,10 @@ public class OrderDAO {
 
 					int orderItemId = results.getInt("order_item_id");
 
-					items.add(new SavedOrderItem(orderItemId, results.getString("item_name"),
-							results.getInt("quantity"), results.getBigDecimal("base_price"),
-							results.getBigDecimal("unit_price"), results.getBigDecimal("line_total"),
-							getSavedCustomizations(connection, orderItemId)));
+					items.add(new SavedOrderItem(orderItemId, results.getInt("menu_item_id"),
+							results.getString("item_name"), results.getInt("quantity"),
+							results.getBigDecimal("base_price"), results.getBigDecimal("unit_price"),
+							results.getBigDecimal("line_total"), getSavedCustomizations(connection, orderItemId)));
 				}
 			}
 		}

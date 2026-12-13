@@ -1,9 +1,11 @@
 package cafe.services;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 import cafe.database.CustomizationDAO;
+import cafe.database.MenuItemDAO;
 import cafe.database.OrderDAO;
 import cafe.logging.ApplicationLogger;
 import cafe.models.Customer;
@@ -13,6 +15,9 @@ import cafe.models.Order;
 import cafe.models.OrderItem;
 import cafe.models.SavedOrder;
 import cafe.models.SavedOrder.Refund;
+import cafe.models.SavedOrder.SavedCustomization;
+import cafe.models.SavedOrder.SavedOrderItem;
+import cafe.models.SelectedCustomization;
 
 /**
  * Coordinates order creation and shopping cart operations. Keeps ordering logic
@@ -23,6 +28,18 @@ public class OrderService {
 	private final CustomizationDAO customizationDAO;
 	private final CustomizationService customizationService;
 	private final OrderDAO orderDAO;
+	private final MenuItemDAO menuItemDAO = new MenuItemDAO();
+
+	/**
+	 * Contains the number of product lines restored and any warnings generated
+	 * while reconstructing a previous order.
+	 */
+	public record ReorderResult(int itemsAdded, List<String> warnings) {
+
+		public ReorderResult {
+			warnings = List.copyOf(warnings);
+		}
+	}
 
 	/**
 	 * Initializes the services and database access required for order processing.
@@ -43,6 +60,154 @@ public class OrderService {
 		ApplicationLogger.info("Started a new order.");
 
 		return order;
+	}
+
+	/**
+	 * Restores items from a customer's previous order using current menu
+	 * information, pricing, and available customizations. Existing cart items and
+	 * the original saved order remain unchanged.
+	 */
+	public ReorderResult reorderPreviousOrder(Order order, SavedOrder savedOrder) throws SQLException {
+
+		// Validate the current order and selected customer.
+		if (order == null || order.isGuest() || !order.getCustomer().isActive()) {
+			throw new IllegalArgumentException("An active customer must be selected.");
+		}
+
+		// Ensure the selected order is a previous order belonging to this customer.
+		if (savedOrder == null || savedOrder.isActive() || savedOrder.customerId() == null
+				|| savedOrder.customerId() != order.getCustomer().getCustomerId()) {
+
+			throw new IllegalArgumentException("Invalid previous order selection.");
+		}
+
+		List<String> warnings = new ArrayList<>();
+		List<OrderItem> restoredItems = new ArrayList<>();
+
+		// Retrieve the original purchased items.
+		List<SavedOrderItem> savedItems = orderDAO.getOrderItems(savedOrder.orderId());
+
+		for (SavedOrderItem savedItem : savedItems) {
+
+			// Retrieve the current active and available product.
+			List<MenuItem> menuItems = menuItemDAO.getMenuItems(null, savedItem.menuItemId(), null, true, true);
+
+			if (menuItems.isEmpty()) {
+				warnings.add(savedItem.itemName() + " is unavailable. Quantity skipped: " + savedItem.quantity() + ".");
+				continue;
+			}
+
+			MenuItem menuItem = menuItems.get(0);
+
+			try {
+
+				// Reconstruct the item using current pricing and options.
+				OrderItem item = createOrderItem(menuItem, savedItem.quantity());
+
+				restoreCustomizations(item, savedItem.customizations(), warnings);
+
+				// Notify the employee of any pricing changes.
+				if (item.getUnitPrice().compareTo(savedItem.unitPrice()) != 0) {
+
+					warnings.add(menuItem.getName() + " unit price has changed from $" + savedItem.unitPrice() + " to $"
+							+ item.getUnitPrice() + ".");
+				}
+
+				restoredItems.add(item);
+
+			} catch (IllegalArgumentException | IllegalStateException e) {
+
+				warnings.add(savedItem.itemName() + " was skipped: " + e.getMessage());
+			}
+		}
+
+		// Append restored items without removing existing cart items.
+		for (OrderItem item : restoredItems) {
+			addItem(order, item);
+		}
+
+		ApplicationLogger.info("Reordered " + restoredItems.size() + " product lines from previous order #"
+				+ savedOrder.orderId() + ".");
+
+		return new ReorderResult(restoredItems.size(), warnings);
+	}
+
+	/**
+	 * Restores historical customization selections using currently available
+	 * options and existing customization validation rules.
+	 */
+	private void restoreCustomizations(OrderItem item, List<SavedCustomization> savedCustomizations,
+			List<String> warnings) {
+
+		// Restore controlling selections before dependent customizations.
+		List<String> priorityTypes = List.of("Temperature", "Refresher Base");
+
+		for (String type : priorityTypes) {
+
+			for (SavedCustomization saved : savedCustomizations) {
+
+				if (type.equals(saved.customizationType())) {
+					restoreCustomization(item, saved, warnings);
+				}
+			}
+		}
+
+		// Remove current optional defaults that were not originally selected.
+		for (SelectedCustomization current : item.getCustomizations()) {
+
+			String type = current.getOption().getCustomizationType();
+			String name = current.getOption().getName();
+
+			if (customizationService.isQuantityBasedType(type) || customizationService.isToggleSelectionType(type)) {
+
+				boolean previouslySelected = savedCustomizations.stream().anyMatch(
+						saved -> type.equals(saved.customizationType()) && name.equals(saved.customizationName()));
+
+				if (!previouslySelected && current.getQuantity() > 0) {
+					current.setQuantity(0);
+				}
+			}
+		}
+
+		// Restore all remaining selections.
+		for (SavedCustomization saved : savedCustomizations) {
+
+			if (!priorityTypes.contains(saved.customizationType())) {
+				restoreCustomization(item, saved, warnings);
+			}
+		}
+
+		customizationService.applyDependentRules(item);
+	}
+
+	/**
+	 * Restores an individual customization when it is still available and
+	 * applicable to the reconstructed product.
+	 */
+	private void restoreCustomization(OrderItem item, SavedCustomization saved, List<String> warnings) {
+
+		for (SelectedCustomization current : item.getCustomizations()) {
+
+			CustomizationOption option = current.getOption();
+
+			if (option.getCustomizationType().equals(saved.customizationType())
+					&& option.getName().equals(saved.customizationName())) {
+
+				try {
+
+					customizationService.updateCustomization(item, option.getCustomizationId(), saved.quantity());
+
+				} catch (IllegalArgumentException e) {
+
+					warnings.add(item.getMenuItem().getName() + ": " + saved.customizationName()
+							+ " could not be restored.");
+				}
+
+				return;
+			}
+		}
+
+		warnings.add(item.getMenuItem().getName() + ": " + saved.customizationName() + " is no longer available.");
 	}
 
 	/**

@@ -1,5 +1,6 @@
 package cafe.features;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -17,9 +18,11 @@ import cafe.models.OrderItem;
 import cafe.models.Payment;
 import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
+import cafe.navigation.DocumentNavigation;
 import cafe.services.CheckoutService;
 import cafe.services.OrderService;
 import cafe.services.OrderService.ReorderResult;
+import cafe.services.ReceiptDocumentService;
 import cafe.utils.ConsoleDisplay;
 import cafe.utils.ConsoleSelector;
 import cafe.utils.ErrorHandler;
@@ -37,6 +40,8 @@ public class CreateOrder {
 	private final CustomerManagement customerManagement = new CustomerManagement();
 	private final OrderService orderService = new OrderService();
 	private final CheckoutService checkoutService = new CheckoutService();
+	private final ReceiptDocumentService receiptDocumentService = new ReceiptDocumentService();
+	private final DocumentNavigation documentNavigation = new DocumentNavigation();
 
 	private final ConsoleNav navigation = new ConsoleNav("CREATE NEW ORDER", null, "Cancel Order",
 			"Select Existing Customer", "Register New Customer", "Continue as Guest");
@@ -497,6 +502,9 @@ public class CreateOrder {
 		// Display the receipt only after successful persistence.
 		displayReceipt(orderId, order, payment);
 
+		// Provide document options for the successfully saved order.
+		displayReceiptOptions(scanner, orderId);
+
 		return true;
 	}
 
@@ -526,4 +534,29 @@ public class CreateOrder {
 
 		ConsoleDisplay.printDivider("=", 60);
 	}
+
+	/**
+	 * Allows employees to view, save, or print a receipt after a successful
+	 * checkout.
+	 */
+	private void displayReceiptOptions(Scanner scanner, int orderId) {
+
+		System.out.print("\nPress Enter to continue...");
+		scanner.nextLine();
+
+		documentNavigation.start(scanner, "Receipt", "Return to Main Menu", "receipts", "Receipt_Order_" + orderId,
+				destination -> {
+
+					try {
+						return receiptDocumentService.exportReceipt(orderId, destination);
+
+					} catch (SQLException exception) {
+
+						// Handle receipt retrieval failures separately
+						// from the successfully completed checkout.
+						throw new IOException("Unable to retrieve receipt information.", exception);
+					}
+				});
+	}
+
 }

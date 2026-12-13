@@ -1,71 +1,93 @@
+
 # Sweet Cream Café
 
-A Java-based order management system designed to streamline café operations through menu management, customer management, order processing, and database integration.
+A Java-based order management system designed to streamline café operations through menu management, customer management, order processing, financial reporting, and database integration.
 
 ## Implemented Features
 
 ### Menu Management
-- View and search menu items.
-- Add new products.
+
+- View, search, and add menu items.
 - Update product information and pricing.
 - Manage product availability and active status.
 
 ### Customer Management
-- Register new customers.
-- Search customer records.
+
+- Register and search customer records.
 - Update customer information.
 - Deactivate and reactivate customer accounts.
 
 ### Order Creation and Customization
+
 - Create orders for existing customers, new customers, or guests.
 - Load default drink recipes and product-specific customization options.
 - Customize beverages individually or together.
-- Manage shopping cart quantities, customizations, and product selections.
+- Manage shopping cart products, quantities, and customizations.
+- Reorder previous purchases using current pricing and availability.
 - Automatically calculate prices, customization charges, and sales tax.
 
 ### Payment Processing and Checkout
+
 - Process cash and simulated card payments.
 - Validate payment amounts and calculate change.
-- Display customer receipts.
-- Save orders, purchased products, and customizations using database transactions.
+- Save completed transactions to the database.
+- Display customer receipts after successful checkout.
 
 ### Active Orders
+
 - View pending and preparing orders.
 - Review order details and preparation instructions.
-- Update order statuses from Pending to Preparing to Completed.
-- Record order completion timestamps.
+- Manage order statuses and completion timestamps.
+- Cancel paid orders and issue full refunds.
 
 ### Order History
-- View completed orders.
+
+- View completed, cancelled, and refunded orders.
 - Search previous orders by customer name.
-- Retrieve original purchase details, customizations, and payment information.
+- Retrieve original purchase details and customer receipts.
+- Process full refunds for completed orders.
+- Record refund reasons, amounts, payment methods, and processing dates.
 
 ### Reports
-- Sales Summary
-- Order Status Report
-- Product Sales Report
-- Order History Report
+
+- Sales Summary — gross sales, refunds, net sales, and average order value.
+- Order Status Report — order counts grouped by status.
+- Product Sales Report — quantities sold, refunded quantities, and revenue.
+- Order History Report — detailed transaction history.
+
+All reports support predefined and custom date ranges.
+
+### PDF Documents
+
+- Generate branded PDF reports and customer receipts.
+- Display a custom café logo, consistent styling, and color-coded order statuses.
+- Include purchase details, customizations, payment totals, and applicable refund information on receipts.
+- Preview, save, and print documents.
+- Support automatic pagination and page numbering.
 
 ### Application Infrastructure
-- MySQL database integration.
+
+- MySQL database integration using JDBC.
+- Prepared statements, database transactions, and data integrity constraints.
 - Reusable input validation and console utilities.
-- Centralized error handling.
-- Application logging using INFO, WARNING, and SEVERE levels.
-- Prepared statements for database operations.
-- Reusable business logic and data access methods.
+- Centralized error handling and application logging.
+- Separation of application functionality, business logic, and database operations.
 
 ## Planned Features
 
-- Graphical user interface (GUI).
-- Reordering previous purchases.
-- Post-payment order cancellation and refunds.
-- Additional database integration and final application testing.
+- Java Swing graphical user interface (GUI).
+- Support for both console and graphical interfaces.
+- Interactive dashboard, forms, and tables.
+- Visual reporting with charts and graphical summaries.
+- Usability improvements and code optimization.
+- Comprehensive application testing.
 
 ## Technologies
 
 - Java 23
 - MySQL
 - JDBC
+- Apache PDFBox 3.0.8
 - Eclipse IDE
 - Java Logging API
 - Git and GitHub
@@ -78,12 +100,23 @@ A Java-based order management system designed to streamline café operations thr
 | `cafe.database` | Database connections and data access |
 | `cafe.features` | Application functionality |
 | `cafe.models` | Data models |
-| `cafe.navigation` | Application navigation |
-| `cafe.services` | Business logic and order processing |
+| `cafe.navigation` | Application and document navigation |
+| `cafe.services` | Business logic and document generation |
 | `cafe.logging` | Centralized application logging |
 | `cafe.utils` | Reusable utility classes |
 
-## Database Configuration
+## Application Setup
+
+### External Dependencies
+
+The following libraries are included in the project's `lib/` directory:
+
+- `mysql-connector-j-26.10.0.jar`
+- `pdfbox-app-3.0.8.jar`
+
+Ensure both libraries are included in the Java Build Path in Eclipse.
+
+### Database Configuration
 
 The application connects to a local MySQL database named `sweet_cream_cafe`.
 
@@ -91,14 +124,34 @@ Execute the following SQL scripts in MySQL Workbench in the listed order:
 
 1. `sql/Database_Setup.sql`
 2. `sql/Orders_Setup.sql`
+3. `sql/Refunds_Setup.sql`
 
 Configure the `CAFE_DB_PASSWORD` environment variable with the local MySQL password before running the application.
 
+### Running the Application
+
+1. Import the SweetCreamCafe project into Eclipse.
+2. Verify the Java version and external dependencies.
+3. Complete the database configuration.
+4. Run `Main.java` to launch the application.
+
+### Generated Files
+
+| Directory | Contents |
+| --- | --- |
+| `logs/` | Application logs |
+| `exports/reports/` | Saved PDF reports |
+| `exports/receipts/` | Saved PDF customer receipts |
+
+These directories are generated locally as needed and excluded from version control.
+
+PDF preview and printing require a supported desktop environment.
+
 ## Development Status
 
-Module 04 - Development Phase: Include Version Control
+**Module 05 - Development Phase: Develop the Back-End Database**
 
-The core console-based order management functionality has been implemented and tested. Future development will focus on the graphical user interface, remaining functionality, and final application testing.
+The core console-based application and supporting database functionality have been implemented and tested. Future development will focus on graphical interface development, visual reporting, usability improvements, and final application testing.
 
 Developed as part of the Advanced Java Programming course at Rasmussen University.
 

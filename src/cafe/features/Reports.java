@@ -10,7 +10,10 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Scanner;
 
+import cafe.models.SavedOrder;
 import cafe.navigation.ConsoleNav;
+import cafe.navigation.DocumentNavigation;
+import cafe.services.ReportDocumentService;
 import cafe.services.ReportService;
 import cafe.services.ReportService.OrderStatusSummary;
 import cafe.services.ReportService.ProductSales;
@@ -20,8 +23,9 @@ import cafe.utils.ErrorHandler;
 import cafe.utils.InputValidator;
 
 /**
- * Handles employee report selections, date filtering, and console display.
- * Report calculations are performed by the shared ReportService.
+ * Handles employee report selections, date filtering, console display, and PDF
+ * document actions. Report calculations are performed by the shared
+ * ReportService.
  */
 public class Reports {
 
@@ -29,6 +33,10 @@ public class Reports {
 			.withResolverStyle(ResolverStyle.STRICT);
 
 	private final ReportService reportService = new ReportService();
+
+	private final ReportDocumentService reportDocumentService = new ReportDocumentService();
+
+	private final DocumentNavigation documentNavigation = new DocumentNavigation();
 
 	private final ConsoleNav navigation = new ConsoleNav("REPORTS", null, "Return to Main Menu", "Sales Summary",
 			"Order Status Report", "Product Sales Report", "Order History Report");
@@ -66,6 +74,7 @@ public class Reports {
 		String choice;
 
 		do {
+
 			choice = navigation.getSelection(scanner);
 
 			if (choice.equals("0")) {
@@ -76,6 +85,7 @@ public class Reports {
 
 			// Return to Reports if date selection was cancelled.
 			if (range == null) {
+
 				navigation.display();
 				continue;
 			}
@@ -83,23 +93,31 @@ public class Reports {
 			try {
 
 				switch (choice) {
+
 				case "1":
-					displaySalesSummary(range);
+					displaySalesSummary(scanner, range);
 					break;
+
 				case "2":
-					displayOrderStatusReport(range);
+					displayOrderStatusReport(scanner, range);
 					break;
+
 				case "3":
-					displayProductSalesReport(range);
+					displayProductSalesReport(scanner, range);
 					break;
+
 				case "4":
-					displayOrderHistoryReport(range);
+					displayOrderHistoryReport(scanner, range);
 					break;
 				}
 
 			} catch (SQLException e) {
+
 				ErrorHandler.handleDatabaseError("Unable to generate report.", e);
 			}
+
+			// Redisplay Reports after returning from document options.
+			navigation.display();
 
 		} while (!choice.equals("0"));
 	}
@@ -112,9 +130,11 @@ public class Reports {
 		dateNavigation.display();
 
 		String choice = dateNavigation.getSelection(scanner);
+
 		LocalDate today = LocalDate.now();
 
 		return switch (choice) {
+
 		case "1" -> new DateRange(today, today);
 
 		case "2" -> new DateRange(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
@@ -152,6 +172,7 @@ public class Reports {
 			}
 
 			if (endDate.isBefore(startDate)) {
+
 				System.out.println("End date cannot be before the start date.");
 				continue;
 			}
@@ -174,9 +195,11 @@ public class Reports {
 			}
 
 			try {
+
 				return LocalDate.parse(input, DATE_FORMAT);
 
 			} catch (DateTimeParseException e) {
+
 				System.out.println("Invalid date. Please enter a valid calendar date.");
 			}
 		}
@@ -195,9 +218,10 @@ public class Reports {
 	}
 
 	/**
-	 * Displays payments, refunds, taxes, and net sales.
+	 * Displays payments, refunds, taxes, and net sales. Provides PDF actions using
+	 * the same calculated report data.
 	 */
-	private void displaySalesSummary(DateRange range) throws SQLException {
+	private void displaySalesSummary(Scanner scanner, DateRange range) throws SQLException {
 
 		SalesSummary summary = reportService.generateSalesSummary(range.startDate(), range.endDate());
 
@@ -225,12 +249,16 @@ public class Reports {
 		System.out.printf("%-30s $%12.2f%n", "Net Payments:", summary.netPayments());
 
 		ConsoleDisplay.printDivider("=", 60);
+
+		displayDocumentOptions(scanner, "SalesSummary",
+				destination -> reportDocumentService.exportSalesSummary(summary, range.getDescription(), destination));
 	}
 
 	/**
-	 * Displays current order statuses for the selected purchase dates.
+	 * Displays current order statuses for the selected purchase dates. Provides PDF
+	 * actions using the same calculated report data.
 	 */
-	private void displayOrderStatusReport(DateRange range) throws SQLException {
+	private void displayOrderStatusReport(Scanner scanner, DateRange range) throws SQLException {
 
 		OrderStatusSummary summary = reportService.generateOrderStatusReport(range.startDate(), range.endDate());
 
@@ -247,12 +275,16 @@ public class Reports {
 		System.out.printf("%-25s %d%n", "Total Orders:", summary.totalOrders());
 
 		ConsoleDisplay.printDivider("=", 60);
+
+		displayDocumentOptions(scanner, "OrderStatus", destination -> reportDocumentService
+				.exportOrderStatusReport(summary, range.getDescription(), destination));
 	}
 
 	/**
-	 * Displays purchased and refunded product quantities and revenue.
+	 * Displays purchased and refunded product quantities and revenue. Provides PDF
+	 * actions using the same calculated report data.
 	 */
-	private void displayProductSalesReport(DateRange range) throws SQLException {
+	private void displayProductSalesReport(Scanner scanner, DateRange range) throws SQLException {
 
 		List<ProductSales> products = reportService.generateProductSalesReport(range.startDate(), range.endDate());
 
@@ -280,14 +312,36 @@ public class Reports {
 		}
 
 		ConsoleDisplay.printDivider("=", 110);
+
+		displayDocumentOptions(scanner, "ProductSales", destination -> reportDocumentService
+				.exportProductSalesReport(products, range.getDescription(), destination));
 	}
 
 	/**
-	 * Displays saved orders using the shared order table.
+	 * Displays saved orders using the shared order table. Provides PDF actions
+	 * using the same retrieved order records.
 	 */
-	private void displayOrderHistoryReport(DateRange range) throws SQLException {
+	private void displayOrderHistoryReport(Scanner scanner, DateRange range) throws SQLException {
 
-		ConsoleDisplay.displayOrders(reportService.generateOrderHistoryReport(range.startDate(), range.endDate()),
-				"ORDER HISTORY REPORT - " + range.getDescription());
+		List<SavedOrder> orders = reportService.generateOrderHistoryReport(range.startDate(), range.endDate());
+
+		ConsoleDisplay.displayOrders(orders, "ORDER HISTORY REPORT - " + range.getDescription());
+
+		displayDocumentOptions(scanner, "OrderHistory", destination -> reportDocumentService
+				.exportOrderHistoryReport(orders, range.getDescription(), destination));
 	}
+
+	/**
+	 * Allows employees to review the console report before displaying the shared
+	 * PDF viewing, saving, and printing options.
+	 */
+	private void displayDocumentOptions(Scanner scanner, String filePrefix,
+			DocumentNavigation.DocumentGenerator generator) {
+
+		System.out.print("\nPress Enter to continue...");
+		scanner.nextLine();
+
+		documentNavigation.start(scanner, "Report", "Return to Reports", "reports", filePrefix, generator);
+	}
+
 }

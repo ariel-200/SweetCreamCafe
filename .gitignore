@@ -21,3 +21,6 @@ secrets.properties
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Generated PDF reports and customer receipts
+/exports/

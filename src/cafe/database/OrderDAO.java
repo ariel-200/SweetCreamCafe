@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -214,7 +215,20 @@ public class OrderDAO {
 	 */
 	public List<SavedOrder> getOrders(String status, Integer orderId, String customerName) throws SQLException {
 
-		return getOrders(status, orderId, customerName, false, null, false);
+		return getOrders(status, orderId, customerName, false, null, false, null, null);
+	}
+
+	/**
+	 * Retrieves saved orders within the requested date range. Null dates allow
+	 * unrestricted retrieval.
+	 */
+	public List<SavedOrder> getOrdersByDateRange(LocalDate startDate, LocalDate endDate) throws SQLException {
+
+		if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+			throw new IllegalArgumentException("Start date cannot be after end date.");
+		}
+
+		return getOrders(null, null, null, false, null, false, startDate, endDate);
 	}
 
 	/**
@@ -222,7 +236,7 @@ public class OrderDAO {
 	 * refund filters.
 	 */
 	private List<SavedOrder> getOrders(String status, Integer orderId, String customerName, boolean refundedOnly,
-			Integer customerId, boolean previousOnly) throws SQLException {
+			Integer customerId, boolean previousOnly, LocalDate startDate, LocalDate endDate) throws SQLException {
 
 		StringBuilder sql = new StringBuilder("""
 				SELECT o.*,
@@ -274,6 +288,17 @@ public class OrderDAO {
 			sql.append(" AND o.status IN ('Completed', 'Cancelled', 'Refunded')");
 		}
 
+		// Filter orders by the requested date range.
+		if (startDate != null) {
+			sql.append(" AND o.order_date >= ?");
+			parameters.add(Timestamp.valueOf(startDate.atStartOfDay()));
+		}
+
+		if (endDate != null) {
+			sql.append(" AND o.order_date < ?");
+			parameters.add(Timestamp.valueOf(endDate.plusDays(1).atStartOfDay()));
+		}
+
 		sql.append(" ORDER BY o.order_date DESC, o.order_id DESC");
 
 		List<SavedOrder> orders = new ArrayList<>();
@@ -321,7 +346,7 @@ public class OrderDAO {
 	 */
 	public List<SavedOrder> getRefundedOrders() throws SQLException {
 
-		return getOrders(null, null, null, true, null, false);
+		return getOrders(null, null, null, true, null, false, null, null);
 	}
 
 	/**
@@ -334,7 +359,7 @@ public class OrderDAO {
 			throw new IllegalArgumentException("Invalid customer ID.");
 		}
 
-		return getOrders(null, null, null, false, customerId, true);
+		return getOrders(null, null, null, false, customerId, true, null, null);
 	}
 
 	/**
@@ -628,14 +653,76 @@ public class OrderDAO {
 
 				if (results.next()) {
 
-					return new Refund(results.getInt("refund_id"), results.getInt("order_id"),
-							results.getBigDecimal("refund_amount"), results.getString("refund_method"),
-							results.getString("refund_reason"), results.getTimestamp("refund_date").toLocalDateTime());
+					return mapRefund(results);
 				}
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Retrieves refunds processed within the requested date range. Null dates allow
+	 * unrestricted retrieval.
+	 */
+	public List<Refund> getRefundsByDateRange(LocalDate startDate, LocalDate endDate) throws SQLException {
+
+		if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+			throw new IllegalArgumentException("Start date cannot be after end date.");
+		}
+
+		StringBuilder sql = new StringBuilder("""
+				SELECT refund_id, order_id, refund_amount,
+				    refund_method, refund_reason, refund_date
+				FROM refunds
+				WHERE 1 = 1
+				""");
+
+		List<Object> parameters = new ArrayList<>();
+
+		// Filter by the date the refund was processed.
+		if (startDate != null) {
+			sql.append(" AND refund_date >= ?");
+			parameters.add(Timestamp.valueOf(startDate.atStartOfDay()));
+		}
+
+		if (endDate != null) {
+			sql.append(" AND refund_date < ?");
+			parameters.add(Timestamp.valueOf(endDate.plusDays(1).atStartOfDay()));
+		}
+
+		sql.append(" ORDER BY refund_date DESC, refund_id DESC");
+
+		List<Refund> refunds = new ArrayList<>();
+
+		try (Connection connection = DatabaseConnection.getConnection();
+				PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+			for (int i = 0; i < parameters.size(); i++) {
+				statement.setObject(i + 1, parameters.get(i));
+			}
+
+			try (ResultSet results = statement.executeQuery()) {
+
+				while (results.next()) {
+					refunds.add(mapRefund(results));
+				}
+			}
+		}
+
+		ApplicationLogger.info("Retrieved " + refunds.size() + " refund records.");
+
+		return refunds;
+	}
+
+	/**
+	 * Converts a database record into a saved refund.
+	 */
+	private Refund mapRefund(ResultSet results) throws SQLException {
+
+		return new Refund(results.getInt("refund_id"), results.getInt("order_id"),
+				results.getBigDecimal("refund_amount"), results.getString("refund_method"),
+				results.getString("refund_reason"), results.getTimestamp("refund_date").toLocalDateTime());
 	}
 
 }

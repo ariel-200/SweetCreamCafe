@@ -1,29 +1,60 @@
 package cafe.features;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
-import java.util.Map;
 import java.util.Scanner;
-import java.util.TreeMap;
 
-import cafe.database.OrderDAO;
-import cafe.models.SavedOrder;
-import cafe.models.SavedOrder.SavedOrderItem;
 import cafe.navigation.ConsoleNav;
+import cafe.services.ReportService;
+import cafe.services.ReportService.OrderStatusSummary;
+import cafe.services.ReportService.ProductSales;
+import cafe.services.ReportService.SalesSummary;
 import cafe.utils.ConsoleDisplay;
 import cafe.utils.ErrorHandler;
+import cafe.utils.InputValidator;
 
 /**
- * Generates operational and sales reports using saved order records.
+ * Handles employee report selections, date filtering, and console display.
+ * Report calculations are performed by the shared ReportService.
  */
 public class Reports {
 
-	private final OrderDAO orderDAO = new OrderDAO();
+	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("MM/dd/uuuu")
+			.withResolverStyle(ResolverStyle.STRICT);
+
+	private final ReportService reportService = new ReportService();
 
 	private final ConsoleNav navigation = new ConsoleNav("REPORTS", null, "Return to Main Menu", "Sales Summary",
 			"Order Status Report", "Product Sales Report", "Order History Report");
+
+	private final ConsoleNav dateNavigation = new ConsoleNav("SELECT DATE RANGE", null, "Return to Reports", "Today",
+			"This Week", "This Month", "All Time", "Custom Date Range");
+
+	/**
+	 * Stores the selected reporting period. Null dates represent an unrestricted
+	 * date range.
+	 */
+	private record DateRange(LocalDate startDate, LocalDate endDate) {
+
+		public String getDescription() {
+
+			if (startDate == null && endDate == null) {
+				return "All Time";
+			}
+
+			if (startDate.equals(endDate)) {
+				return startDate.format(DATE_FORMAT);
+			}
+
+			return startDate.format(DATE_FORMAT) + " - " + endDate.format(DATE_FORMAT);
+		}
+	}
 
 	/**
 	 * Handles employee report selections.
@@ -37,22 +68,32 @@ public class Reports {
 		do {
 			choice = navigation.getSelection(scanner);
 
+			if (choice.equals("0")) {
+				break;
+			}
+
+			DateRange range = selectDateRange(scanner);
+
+			// Return to Reports if date selection was cancelled.
+			if (range == null) {
+				navigation.display();
+				continue;
+			}
+
 			try {
 
 				switch (choice) {
 				case "1":
-					displaySalesSummary();
+					displaySalesSummary(range);
 					break;
 				case "2":
-					displayOrderStatusReport();
+					displayOrderStatusReport(range);
 					break;
 				case "3":
-					displayProductSalesReport();
+					displayProductSalesReport(range);
 					break;
 				case "4":
-					displayOrderHistoryReport();
-					break;
-				case "0":
+					displayOrderHistoryReport(range);
 					break;
 				}
 
@@ -64,146 +105,189 @@ public class Reports {
 	}
 
 	/**
-	 * Retrieves completed orders for sales-related reports.
+	 * Allows employees to select a predefined or custom reporting period.
 	 */
-	private List<SavedOrder> getCompletedOrders() throws SQLException {
+	private DateRange selectDateRange(Scanner scanner) {
 
-		return orderDAO.getOrdersByStatus("Completed");
+		dateNavigation.display();
+
+		String choice = dateNavigation.getSelection(scanner);
+		LocalDate today = LocalDate.now();
+
+		return switch (choice) {
+		case "1" -> new DateRange(today, today);
+
+		case "2" -> new DateRange(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+				today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)));
+
+		case "3" -> new DateRange(today.withDayOfMonth(1), today.with(TemporalAdjusters.lastDayOfMonth()));
+
+		case "4" -> new DateRange(null, null);
+
+		case "5" -> getCustomDateRange(scanner);
+
+		default -> null;
+		};
 	}
 
 	/**
-	 * Calculates sales totals and average order value using completed orders.
+	 * Collects and validates a custom reporting period.
 	 */
-	private void displaySalesSummary() throws SQLException {
+	private DateRange getCustomDateRange(Scanner scanner) {
 
-		List<SavedOrder> orders = getCompletedOrders();
+		ConsoleDisplay.printHeading("CUSTOM DATE RANGE", 40);
 
-		BigDecimal subtotal = BigDecimal.ZERO;
-		BigDecimal tax = BigDecimal.ZERO;
-		BigDecimal total = BigDecimal.ZERO;
+		LocalDate startDate = getDateInput(scanner, "Enter start date");
 
-		for (SavedOrder order : orders) {
-
-			subtotal = subtotal.add(order.subtotal());
-			tax = tax.add(order.taxAmount());
-			total = total.add(order.totalAmount());
+		if (startDate == null) {
+			return null;
 		}
 
-		BigDecimal average = orders.isEmpty() ? BigDecimal.ZERO
-				: total.divide(BigDecimal.valueOf(orders.size()), 2, RoundingMode.HALF_UP);
+		while (true) {
 
-		ConsoleDisplay.printHeading("SALES SUMMARY", 60);
+			LocalDate endDate = getDateInput(scanner, "Enter end date");
 
-		System.out.println("Completed Orders: " + orders.size());
+			if (endDate == null) {
+				return null;
+			}
 
-		ConsoleDisplay.printDivider("-", 60);
+			if (endDate.isBefore(startDate)) {
+				System.out.println("End date cannot be before the start date.");
+				continue;
+			}
 
-		System.out.printf("Sales Subtotal:       $%.2f%n", subtotal);
-		System.out.printf("Sales Tax Collected:  $%.2f%n", tax);
-		System.out.printf("Total Sales:          $%.2f%n", total);
-		System.out.printf("Average Order Value:  $%.2f%n", average);
-
-		ConsoleDisplay.printDivider("=", 60);
+			return new DateRange(startDate, endDate);
+		}
 	}
 
 	/**
-	 * Displays the number of orders in each preparation status.
+	 * Collects a valid calendar date or allows the employee to cancel.
 	 */
-	private void displayOrderStatusReport() throws SQLException {
+	private LocalDate getDateInput(Scanner scanner, String prompt) {
 
-		List<SavedOrder> orders = orderDAO.getOrders(null, null, null);
+		while (true) {
 
-		Map<String, Integer> statusCounts = new TreeMap<>();
+			String input = InputValidator.getRequiredInput(scanner, prompt + " (MM/DD/YYYY or 0 to cancel): ", 10);
 
-		String[] statuses = { "Pending", "Preparing", "Completed", "Cancelled" };
+			if (input.equals("0")) {
+				return null;
+			}
 
-		for (String status : statuses) {
-			statusCounts.put(status, 0);
-		}
+			try {
+				return LocalDate.parse(input, DATE_FORMAT);
 
-		for (SavedOrder order : orders) {
-			statusCounts.merge(order.status(), 1, Integer::sum);
-		}
-
-		ConsoleDisplay.printHeading("ORDER STATUS REPORT", 60);
-
-		for (String status : statuses) {
-
-			System.out.printf("%-20s %d%n", status + " Orders:", statusCounts.get(status));
-		}
-
-		ConsoleDisplay.printDivider("-", 60);
-
-		System.out.println("Total Orders: " + orders.size());
-
-		ConsoleDisplay.printDivider("=", 60);
-	}
-
-	/**
-	 * Aggregates purchased product quantities and revenue from completed orders.
-	 */
-	private void displayProductSalesReport() throws SQLException {
-
-		Map<String, ProductSales> productSales = new TreeMap<>();
-
-		for (SavedOrder order : getCompletedOrders()) {
-
-			for (SavedOrderItem item : orderDAO.getOrderItems(order.orderId())) {
-
-				ProductSales sales = productSales.computeIfAbsent(item.itemName(), _ -> new ProductSales());
-				sales.quantity += item.quantity();
-				sales.revenue = sales.revenue.add(item.lineTotal());
+			} catch (DateTimeParseException e) {
+				System.out.println("Invalid date. Please enter a valid calendar date.");
 			}
 		}
+	}
 
-		ConsoleDisplay.printHeading("PRODUCT SALES REPORT", 75);
+	/**
+	 * Displays a report heading and its selected reporting period.
+	 */
+	private void displayReportHeading(String title, DateRange range, int width) {
 
-		if (productSales.isEmpty()) {
+		ConsoleDisplay.printHeading(title, width);
 
-			System.out.println("No completed product sales found.");
+		System.out.println("Date Range: " + range.getDescription());
+
+		ConsoleDisplay.printDivider("-", width);
+	}
+
+	/**
+	 * Displays payments, refunds, taxes, and net sales.
+	 */
+	private void displaySalesSummary(DateRange range) throws SQLException {
+
+		SalesSummary summary = reportService.generateSalesSummary(range.startDate(), range.endDate());
+
+		displayReportHeading("SALES SUMMARY", range, 60);
+
+		System.out.println("Paid Orders: " + summary.orderCount());
+		System.out.println("Processed Refunds: " + summary.refundCount());
+
+		ConsoleDisplay.printDivider("-", 60);
+
+		System.out.printf("%-30s $%12.2f%n", "Gross Sales Subtotal:", summary.grossSubtotal());
+		System.out.printf("%-30s $%12.2f%n", "Sales Tax Collected:", summary.grossTax());
+		System.out.printf("%-30s $%12.2f%n", "Gross Payments:", summary.grossPayments());
+		System.out.printf("%-30s $%12.2f%n", "Average Order Value:", summary.averageOrderValue());
+
+		ConsoleDisplay.printDivider("-", 60);
+
+		System.out.printf("%-30s $%12.2f%n", "Total Refunds:", summary.refundTotal());
+		System.out.printf("%-30s $%12.2f%n", "Refunded Tax:", summary.refundedTax());
+
+		ConsoleDisplay.printDivider("-", 60);
+
+		System.out.printf("%-30s $%12.2f%n", "Net Sales Subtotal:", summary.netSubtotal());
+		System.out.printf("%-30s $%12.2f%n", "Net Sales Tax:", summary.netTax());
+		System.out.printf("%-30s $%12.2f%n", "Net Payments:", summary.netPayments());
+
+		ConsoleDisplay.printDivider("=", 60);
+	}
+
+	/**
+	 * Displays current order statuses for the selected purchase dates.
+	 */
+	private void displayOrderStatusReport(DateRange range) throws SQLException {
+
+		OrderStatusSummary summary = reportService.generateOrderStatusReport(range.startDate(), range.endDate());
+
+		displayReportHeading("ORDER STATUS REPORT", range, 60);
+
+		System.out.printf("%-25s %d%n", "Pending Orders:", summary.pending());
+		System.out.printf("%-25s %d%n", "Preparing Orders:", summary.preparing());
+		System.out.printf("%-25s %d%n", "Completed Orders:", summary.completed());
+		System.out.printf("%-25s %d%n", "Cancelled Orders:", summary.cancelled());
+		System.out.printf("%-25s %d%n", "Refunded Orders:", summary.refunded());
+
+		ConsoleDisplay.printDivider("-", 60);
+
+		System.out.printf("%-25s %d%n", "Total Orders:", summary.totalOrders());
+
+		ConsoleDisplay.printDivider("=", 60);
+	}
+
+	/**
+	 * Displays purchased and refunded product quantities and revenue.
+	 */
+	private void displayProductSalesReport(DateRange range) throws SQLException {
+
+		List<ProductSales> products = reportService.generateProductSalesReport(range.startDate(), range.endDate());
+
+		displayReportHeading("PRODUCT SALES REPORT", range, 110);
+
+		if (products.isEmpty()) {
+
+			System.out.println("No product sales or refunds found.");
 
 		} else {
 
-			System.out.printf("%-40s %12s %18s%n", "Product", "Quantity", "Revenue");
+			System.out.printf("%-30s %6s %8s %6s %16s %16s %16s%n", "Product", "Sold", "Refunded", "Net",
+					"Gross Revenue", "Refunds", "Net Revenue");
 
-			ConsoleDisplay.printDivider("-", 75);
+			ConsoleDisplay.printDivider("-", 110);
 
-			int totalQuantity = 0;
-			BigDecimal totalRevenue = BigDecimal.ZERO;
+			for (ProductSales product : products) {
 
-			for (Map.Entry<String, ProductSales> entry : productSales.entrySet()) {
-
-				ProductSales sales = entry.getValue();
-
-				System.out.printf("%-40s %12d %18s%n", entry.getKey(), sales.quantity,
-						String.format("$%.2f", sales.revenue));
-
-				totalQuantity += sales.quantity;
-				totalRevenue = totalRevenue.add(sales.revenue);
+				System.out.printf("%-30s %6d %8d %6d %16s %16s %16s%n", product.productName(), product.quantitySold(),
+						product.quantityRefunded(), product.netQuantity(),
+						String.format("$%.2f", product.grossRevenue()),
+						String.format("$%.2f", product.refundedRevenue()),
+						String.format("$%.2f", product.netRevenue()));
 			}
-
-			ConsoleDisplay.printDivider("-", 75);
-
-			System.out.printf("%-40s %12d %18s%n", "TOTAL", totalQuantity, String.format("$%.2f", totalRevenue));
 		}
 
-		ConsoleDisplay.printDivider("=", 75);
+		ConsoleDisplay.printDivider("=", 110);
 	}
 
 	/**
-	 * Displays completed order history using the shared saved order display method.
+	 * Displays saved orders using the shared order table.
 	 */
-	private void displayOrderHistoryReport() throws SQLException {
+	private void displayOrderHistoryReport(DateRange range) throws SQLException {
 
-		ConsoleDisplay.displayOrders(getCompletedOrders(), "ORDER HISTORY REPORT");
-	}
-
-	/**
-	 * Stores aggregated quantities and revenue for a product.
-	 */
-	private static class ProductSales {
-
-		private int quantity;
-		private BigDecimal revenue = BigDecimal.ZERO;
+		ConsoleDisplay.displayOrders(reportService.generateOrderHistoryReport(range.startDate(), range.endDate()),
+				"ORDER HISTORY REPORT - " + range.getDescription());
 	}
 }

@@ -634,12 +634,20 @@ public class PdfService {
 			// Convert Java's downward Y-axis to PDF coordinates.
 			content.transform(new Matrix(scale, 0, 0, -scale, x, y + size));
 
-			// Draw the coffee cup outline.
+			// Configure the shared outline styling.
 			content.setStrokingColor(outlineColor);
 			content.setLineWidth(CafeLogo.STROKE_WIDTH);
 			content.setLineCapStyle(1);
 			content.setLineJoinStyle(1);
 
+			// Fill and outline the sweet cream layer.
+			content.setNonStrokingColor(CafeLogo.CREAM_COLOR);
+
+			appendVectorPath(content, CafeLogo.getCream());
+
+			content.fillAndStroke();
+
+			// Draw the coffee cup outline.
 			appendVectorPath(content, CafeLogo.getOutline());
 
 			content.stroke();

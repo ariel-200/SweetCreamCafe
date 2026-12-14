@@ -5,10 +5,11 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics2D;
-import java.awt.GridBagLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
@@ -19,32 +20,57 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 
+import cafe.gui.panels.ActiveOrdersPanel;
+import cafe.gui.panels.CreateOrderPanel;
+import cafe.gui.panels.CustomerManagementPanel;
+import cafe.gui.panels.DashboardPanel;
+import cafe.gui.panels.MenuManagementPanel;
+import cafe.gui.panels.OrderHistoryPanel;
+import cafe.gui.panels.ReportsPanel;
 import cafe.utils.CafeLogo;
 
 /**
- * Provides the main graphical application window for Sweet Cream Café. Manages
- * application branding, screen navigation, and interface controls.
+ * Provides the main graphical application window. Manages application branding,
+ * screen navigation, and switching between application interfaces.
  */
 public class CafeFrame extends JFrame {
 
 	private static final long serialVersionUID = 1L;
 
+	// Application window dimensions.
 	private static final int WINDOW_WIDTH = 1200;
 	private static final int WINDOW_HEIGHT = 800;
+	private static final int SIDEBAR_WIDTH = 220;
+	private static final int COLLAPSED_SIDEBAR_WIDTH = 64;
 
-	// Shared screen navigation.
+	// Screen navigation components.
 	private final CardLayout screenLayout = new CardLayout();
+
 	private final JPanel screenContainer = new JPanel(screenLayout);
 
-	// Notifies the application when the graphical interface closes.
+	private final JPanel sidebar = new JPanel();
+
+	// Collapsible sidebar controls.
+	private final JLabel workspaceLabel = new JLabel("WORKSPACE");
+
+	private final JButton sidebarToggleButton = new JButton();
+
+	private boolean sidebarCollapsed;
+
+	private final Map<String, JButton> navigationButtons = new LinkedHashMap<>();
+
+	// Application dashboard.
+	private final DashboardPanel dashboardPanel = new DashboardPanel(this::showScreen);
+
+	// Application lifecycle controls.
 	private final Consumer<Boolean> closeHandler;
 
 	private boolean closing;
 
 	/**
-	 * Creates the graphical application window. The close handler receives true
-	 * when switching to the console and false when exiting the application.
+	 * Creates the main graphical application window.
 	 */
 	public CafeFrame(Consumer<Boolean> closeHandler) {
 
@@ -57,20 +83,20 @@ public class CafeFrame extends JFrame {
 	}
 
 	/**
-	 * Configures the main window properties and close behavior.
+	 * Configures the application window and closing behavior.
 	 */
 	private void configureWindow() {
 
-		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+		setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
 		setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+
 		setMinimumSize(new Dimension(900, 650));
 
 		setLocationRelativeTo(null);
 
 		setIconImage(createWindowIcon());
 
-		// Handle the window close button consistently with Exit.
 		addWindowListener(new WindowAdapter() {
 
 			@Override
@@ -82,7 +108,7 @@ public class CafeFrame extends JFrame {
 	}
 
 	/**
-	 * Builds the shared application layout.
+	 * Initializes the permanent application layout.
 	 */
 	private void initializeLayout() {
 
@@ -90,17 +116,33 @@ public class CafeFrame extends JFrame {
 
 		root.setBackground(GuiTheme.PALE_TEAL);
 
+		// Create the permanent application header.
 		root.add(createHeader(), BorderLayout.NORTH);
-		root.add(screenContainer, BorderLayout.CENTER);
-		root.add(createFooter(), BorderLayout.SOUTH);
+
+		// Configure the workspace containing navigation and screens.
+		JPanel workspace = new JPanel(new BorderLayout());
+
+		workspace.setBackground(GuiTheme.PALE_TEAL);
+
+		configureSidebar();
 
 		screenContainer.setBackground(GuiTheme.PALE_TEAL);
 
-		// Register the initial graphical screen.
-		addScreen("welcome", createWelcomePanel());
-		showScreen("welcome");
+		registerScreens();
+
+		workspace.add(sidebar, BorderLayout.WEST);
+
+		workspace.add(screenContainer, BorderLayout.CENTER);
+
+		root.add(workspace, BorderLayout.CENTER);
+
+		// Create the permanent application footer.
+		root.add(createFooter(), BorderLayout.SOUTH);
 
 		setContentPane(root);
+
+		// Open the dashboard when the graphical interface starts.
+		showScreen("dashboard");
 	}
 
 	/**
@@ -113,9 +155,10 @@ public class CafeFrame extends JFrame {
 		header.setBackground(GuiTheme.DEEP_TEAL);
 
 		header.setBorder(
-				BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 4, 0, GuiTheme.PRIMARY_TEAL),
+				BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 6, 0, GuiTheme.PRIMARY_TEAL),
 						GuiTheme.createPadding(GuiTheme.MEDIUM_SPACING)));
 
+		// Display the reusable café logo.
 		JLabel logo = new JLabel(CafeLogo.createIcon(64, GuiTheme.WHITE, GuiTheme.SOFT_MINT));
 
 		header.add(logo, BorderLayout.WEST);
@@ -148,64 +191,202 @@ public class CafeFrame extends JFrame {
 	}
 
 	/**
-	 * Creates the temporary welcome screen. This screen will be replaced by the
-	 * application dashboard.
+	 * Configures the permanent sidebar navigation and its expand/collapse control.
 	 */
-	private JPanel createWelcomePanel() {
+	private void configureSidebar() {
 
-		JPanel welcomePanel = new JPanel(new GridBagLayout());
+		sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
 
-		welcomePanel.setBackground(GuiTheme.PALE_TEAL);
-		welcomePanel.setBorder(GuiTheme.createPadding(GuiTheme.LARGE_SPACING));
+		sidebar.setBackground(GuiTheme.SIDEBAR_TEAL);
 
-		JPanel welcomeCard = new JPanel();
+		sidebar.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 0));
 
-		welcomeCard.setLayout(new BoxLayout(welcomeCard, BoxLayout.Y_AXIS));
+		sidebar.setBorder(BorderFactory.createEmptyBorder(24, 8, 24, 8));
 
-		GuiTheme.styleCard(welcomeCard);
+		// Sidebar heading and toggle control.
+		JPanel sidebarHeader = new JPanel(new BorderLayout());
 
-		JLabel logo = new JLabel(CafeLogo.createIcon(110, GuiTheme.DEEP_TEAL, GuiTheme.PRIMARY_TEAL));
+		sidebarHeader.setOpaque(false);
 
-		JLabel title = GuiTheme.createTitle("Welcome to Sweet Cream Café!");
+		sidebarHeader.setAlignmentX(LEFT_ALIGNMENT);
 
-		JLabel description = new JLabel("Manage your café operations in one place.");
+		sidebarHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
 
-		description.setFont(GuiTheme.BODY_FONT);
-		description.setForeground(GuiTheme.MUTED_TEXT);
+		workspaceLabel.setFont(GuiTheme.SMALL_FONT);
 
-		JLabel status = GuiTheme.createMutedLabel("Graphical interface foundation");
+		workspaceLabel.setForeground(GuiTheme.SOFT_MINT);
 
-		// Center the welcome content within the card.
-		logo.setAlignmentX(CENTER_ALIGNMENT);
-		title.setAlignmentX(CENTER_ALIGNMENT);
-		description.setAlignmentX(CENTER_ALIGNMENT);
-		status.setAlignmentX(CENTER_ALIGNMENT);
+		workspaceLabel.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 0));
 
-		welcomeCard.add(Box.createVerticalStrut(GuiTheme.LARGE_SPACING));
+		sidebarHeader.add(workspaceLabel, BorderLayout.CENTER);
 
-		welcomeCard.add(logo);
+		// Configure the sidebar toggle button.
+		sidebarToggleButton.setIcon(GuiIcons.createIcon(GuiIcons.Type.COLLAPSE_SIDEBAR, 20, GuiTheme.WHITE));
 
-		welcomeCard.add(Box.createVerticalStrut(GuiTheme.MEDIUM_SPACING));
+		sidebarToggleButton.setPreferredSize(new Dimension(32, 32));
 
-		welcomeCard.add(title);
+		sidebarToggleButton.setOpaque(false);
 
-		welcomeCard.add(Box.createVerticalStrut(GuiTheme.SMALL_SPACING));
+		sidebarToggleButton.setContentAreaFilled(false);
 
-		welcomeCard.add(description);
+		sidebarToggleButton.setFocusPainted(false);
 
-		welcomeCard.add(Box.createVerticalStrut(GuiTheme.LARGE_SPACING));
+		sidebarToggleButton.setBorderPainted(false);
 
-		welcomeCard.add(status);
+		sidebarToggleButton.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
 
-		welcomeCard.add(Box.createVerticalStrut(GuiTheme.LARGE_SPACING));
+		sidebarToggleButton.setHorizontalAlignment(SwingConstants.CENTER);
 
-		welcomePanel.add(welcomeCard);
+		sidebarToggleButton.setToolTipText("Collapse sidebar");
 
-		return welcomePanel;
+		sidebarToggleButton.getAccessibleContext().setAccessibleName("Collapse sidebar");
+
+		sidebarToggleButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+
+		// Toggle between expanded and collapsed sidebar modes.
+		sidebarToggleButton.addActionListener(_ -> toggleSidebar());
+
+		sidebarHeader.add(sidebarToggleButton, BorderLayout.EAST);
+
+		sidebar.add(sidebarHeader);
+
+		sidebar.add(Box.createVerticalStrut(GuiTheme.MEDIUM_SPACING));
 	}
 
 	/**
-	 * Creates the shared footer and interface controls.
+	 * Expands or collapses the sidebar while preserving the selected screen and
+	 * navigation functionality.
+	 */
+	private void toggleSidebar() {
+
+		sidebarCollapsed = !sidebarCollapsed;
+
+		// Adjust the available workspace.
+		int sidebarWidth = sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : SIDEBAR_WIDTH;
+
+		sidebar.setPreferredSize(new Dimension(sidebarWidth, 0));
+
+		workspaceLabel.setVisible(!sidebarCollapsed);
+
+		// Update the toggle icon and description.
+		GuiIcons.Type toggleIcon = sidebarCollapsed ? GuiIcons.Type.EXPAND_SIDEBAR : GuiIcons.Type.COLLAPSE_SIDEBAR;
+
+		String toggleDescription = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+
+		sidebarToggleButton.setIcon(GuiIcons.createIcon(toggleIcon, 20, GuiTheme.WHITE));
+
+		sidebarToggleButton.setToolTipText(toggleDescription);
+
+		sidebarToggleButton.getAccessibleContext().setAccessibleName(toggleDescription);
+
+		// Update navigation button labels and alignment.
+		for (JButton button : navigationButtons.values()) {
+
+			String title = (String) button.getClientProperty("navigationTitle");
+
+			button.setText(sidebarCollapsed ? "" : title);
+
+			button.setHorizontalAlignment(sidebarCollapsed ? SwingConstants.CENTER : SwingConstants.LEFT);
+
+			button.setIconTextGap(sidebarCollapsed ? 0 : 10);
+
+			if (sidebarCollapsed) {
+
+				button.setBorder(BorderFactory.createEmptyBorder(14, 0, 14, 0));
+
+			} else {
+
+				button.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 12));
+			}
+		}
+
+		// Refresh the layout without recreating any screens.
+		sidebar.revalidate();
+
+		sidebar.repaint();
+
+		getContentPane().revalidate();
+
+		getContentPane().repaint();
+	}
+
+	/**
+	 * Registers all graphical application screens. Each screen receives a
+	 * corresponding sidebar button and icon.
+	 */
+	private void registerScreens() {
+
+		registerScreen("dashboard", "Dashboard", GuiIcons.Type.DASHBOARD, dashboardPanel);
+
+		registerScreen("menu", "Menu Management", GuiIcons.Type.MENU, new MenuManagementPanel());
+
+		registerScreen("customers", "Customers", GuiIcons.Type.CUSTOMERS, new CustomerManagementPanel());
+
+		registerScreen("createOrder", "Create Order", GuiIcons.Type.CREATE_ORDER, new CreateOrderPanel());
+
+		registerScreen("activeOrders", "Active Orders", GuiIcons.Type.ACTIVE_ORDERS, new ActiveOrdersPanel());
+
+		registerScreen("orderHistory", "Order History", GuiIcons.Type.ORDER_HISTORY, new OrderHistoryPanel());
+
+		registerScreen("reports", "Reports", GuiIcons.Type.REPORTS, new ReportsPanel());
+
+		sidebar.add(Box.createVerticalGlue());
+	}
+
+	/**
+	 * Registers a screen and creates its navigation button. Preserves navigation
+	 * labels for collapsed sidebar mode.
+	 */
+	private void registerScreen(String screenName, String buttonTitle, GuiIcons.Type iconType, JPanel panel) {
+
+		screenContainer.add(panel, screenName);
+
+		JButton button = GuiComponents.createNavigationButton(buttonTitle, iconType, () -> showScreen(screenName));
+
+		// Preserve the original navigation label.
+		button.putClientProperty("navigationTitle", buttonTitle);
+
+		// Keep navigation identifiable when labels are hidden.
+		button.setToolTipText(buttonTitle);
+
+		button.getAccessibleContext().setAccessibleName(buttonTitle);
+
+		navigationButtons.put(screenName, button);
+
+		sidebar.add(button);
+
+		sidebar.add(Box.createVerticalStrut(4));
+	}
+
+	/**
+	 * Displays the selected application screen and updates the sidebar to indicate
+	 * the current location.
+	 */
+	private void showScreen(String screenName) {
+
+		// Prevent navigation to an unregistered screen.
+		if (!navigationButtons.containsKey(screenName)) {
+			return;
+		}
+
+		screenLayout.show(screenContainer, screenName);
+
+		// Highlight only the currently selected screen.
+		navigationButtons.forEach((name, button) ->
+
+		GuiComponents.setNavigationSelected(button, name.equals(screenName)));
+
+		// Retrieve current database information whenever
+		// the employee opens the dashboard.
+		if ("dashboard".equals(screenName)) {
+
+			dashboardPanel.refreshStatistics();
+		}
+	}
+
+	/**
+	 * Creates the permanent application footer with interface switching and exit
+	 * controls.
 	 */
 	private JPanel createFooter() {
 
@@ -227,13 +408,18 @@ public class CafeFrame extends JFrame {
 
 		JButton switchButton = GuiTheme.createSecondaryButton("Switch to Console");
 
-		JButton exitButton = GuiTheme.createDangerButton("Exit Application");
+		GuiComponents.addButtonIcon(switchButton, GuiIcons.Type.CONSOLE);
 
 		switchButton.addActionListener(_ -> requestClose(true));
+
+		JButton exitButton = GuiTheme.createDangerButton("Exit Application");
+
+		GuiComponents.addButtonIcon(exitButton, GuiIcons.Type.EXIT);
 
 		exitButton.addActionListener(_ -> requestClose(false));
 
 		controls.add(switchButton);
+
 		controls.add(exitButton);
 
 		footer.add(controls, BorderLayout.EAST);
@@ -242,23 +428,7 @@ public class CafeFrame extends JFrame {
 	}
 
 	/**
-	 * Registers a screen with the shared card layout.
-	 */
-	private void addScreen(String name, JPanel panel) {
-
-		screenContainer.add(panel, name);
-	}
-
-	/**
-	 * Displays the requested application screen.
-	 */
-	private void showScreen(String name) {
-
-		screenLayout.show(screenContainer, name);
-	}
-
-	/**
-	 * Creates the window icon using the shared café logo.
+	 * Creates the application window icon using the café logo.
 	 */
 	private BufferedImage createWindowIcon() {
 
@@ -281,8 +451,8 @@ public class CafeFrame extends JFrame {
 	}
 
 	/**
-	 * Confirms interface switching or application shutdown before closing the
-	 * graphical window.
+	 * Confirms interface switching or application exit. Returns control to the main
+	 * application lifecycle.
 	 */
 	private void requestClose(boolean switchToConsole) {
 

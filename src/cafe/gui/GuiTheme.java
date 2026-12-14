@@ -22,6 +22,7 @@ public final class GuiTheme {
 
 	// Primary application colors.
 	public static final Color DEEP_TEAL = Color.decode("#174E58");
+	public static final Color SIDEBAR_TEAL = new Color(0x103F48);
 	public static final Color PRIMARY_TEAL = Color.decode("#197D83");
 	public static final Color SOFT_MINT = Color.decode("#D5EEEB");
 	public static final Color PALE_TEAL = Color.decode("#F0F7F7");

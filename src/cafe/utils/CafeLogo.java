@@ -19,8 +19,11 @@ public final class CafeLogo {
 	public static final float DESIGN_SIZE = 110f;
 	public static final float STROKE_WIDTH = 2.8f;
 
+	public static final Color CREAM_COLOR = new Color(0xD5EEEB);
+
 	private static final Path2D.Float OUTLINE = createOutline();
 	private static final Path2D.Float HEART = createHeart();
+	private static final Path2D.Float CREAM = createCream();
 
 	private CafeLogo() {
 		// Utility class.
@@ -30,6 +33,7 @@ public final class CafeLogo {
 	 * Creates the coffee cup, handle, saucer, and steam.
 	 */
 	private static Path2D.Float createOutline() {
+
 		Path2D.Float path = new Path2D.Float();
 
 		// Coffee cup.
@@ -48,11 +52,35 @@ public final class CafeLogo {
 		path.moveTo(15, 94);
 		path.quadTo(50, 104, 88, 94);
 
-		// Steam.
+		// Shortened steam above the sweet cream.
 		for (int x = 35; x <= 65; x += 15) {
-			path.moveTo(x, 33);
-			path.curveTo(x - 12, 21, x + 12, 17, x, 6);
+
+			path.moveTo(x, 20);
+			path.curveTo(x - 9, 14, x + 9, 10, x, 3);
 		}
+
+		return path;
+	}
+
+	/**
+	 * Creates a low, softly rounded layer of sweet cream.
+	 */
+	private static Path2D.Float createCream() {
+
+		Path2D.Float path = new Path2D.Float();
+
+		path.moveTo(23, 44);
+
+		// Left rounded cream layer.
+		path.curveTo(20, 37, 27, 31, 35, 33);
+
+		// Soft central peak.
+		path.curveTo(40, 22, 55, 22, 61, 32);
+
+		// Right rounded cream layer.
+		path.curveTo(69, 28, 80, 35, 76, 44);
+
+		path.closePath();
 
 		return path;
 	}
@@ -61,6 +89,7 @@ public final class CafeLogo {
 	 * Creates the decorative heart inside the cup.
 	 */
 	private static Path2D.Float createHeart() {
+
 		Path2D.Float path = new Path2D.Float();
 
 		path.moveTo(50, 75);
@@ -77,6 +106,7 @@ public final class CafeLogo {
 	 * Returns a copy of the logo outline for external rendering.
 	 */
 	public static Path2D getOutline() {
+
 		return (Path2D) OUTLINE.clone();
 	}
 
@@ -84,7 +114,16 @@ public final class CafeLogo {
 	 * Returns a copy of the decorative heart.
 	 */
 	public static Path2D getHeart() {
+
 		return (Path2D) HEART.clone();
+	}
+
+	/**
+	 * Returns a copy of the sweet cream layer.
+	 */
+	public static Path2D getCream() {
+
+		return (Path2D) CREAM.clone();
 	}
 
 	/**
@@ -95,19 +134,26 @@ public final class CafeLogo {
 		Graphics2D canvas = (Graphics2D) graphics.create();
 
 		try {
+
 			// Enable smooth rendering.
 			canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-			// Position and scale the original vector design.
+			// Position and scale the shared vector design.
 			canvas.translate(x, y);
 
 			float scale = size / DESIGN_SIZE;
+
 			canvas.scale(scale, scale);
 
-			// Draw the coffee cup outline.
-			canvas.setColor(outlineColor);
 			canvas.setStroke(new BasicStroke(STROKE_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
+			// Fill the sweet cream layer.
+			canvas.setColor(CREAM_COLOR);
+			canvas.fill(CREAM);
+
+			// Draw the cream and coffee cup outlines.
+			canvas.setColor(outlineColor);
+			canvas.draw(CREAM);
 			canvas.draw(OUTLINE);
 
 			// Fill the decorative heart.
@@ -115,13 +161,13 @@ public final class CafeLogo {
 			canvas.fill(HEART);
 
 		} finally {
+
 			canvas.dispose();
 		}
 	}
 
 	/**
-	 * Creates a scalable Swing icon for labels, buttons, navigation panels, and
-	 * other graphical components.
+	 * Creates a scalable Swing icon for graphical components.
 	 */
 	public static Icon createIcon(int size, Color outlineColor, Color heartColor) {
 
@@ -129,11 +175,13 @@ public final class CafeLogo {
 
 			@Override
 			public int getIconWidth() {
+
 				return size;
 			}
 
 			@Override
 			public int getIconHeight() {
+
 				return size;
 			}
 

@@ -3,6 +3,8 @@
 
 A Java-based order management system designed to streamline café operations through menu management, customer management, order processing, financial reporting, and database integration.
 
+The application supports both console and graphical interfaces, with shared business logic and database functionality.
+
 ## Implemented Features
 
 ### Menu Management
@@ -65,6 +67,29 @@ All reports support predefined and custom date ranges.
 - Preview, save, and print documents.
 - Support automatic pagination and page numbering.
 
+### Graphical User Interface
+
+- Java Swing application window with custom café branding.
+- Support for switching between console and graphical interfaces.
+- Reusable application theme, components, and vector icons.
+- Consistent colors, typography, and component styling.
+- Collapsible sidebar with icon-based navigation and tooltips.
+- Responsive layouts that adjust to available workspace.
+- Shared café logo across graphical components and PDF documents.
+
+### Interactive Dashboard
+
+- Display current daily net sales.
+- Display pending and preparing order counts.
+- Display the number of orders placed today.
+- Display the number of active menu products.
+- Retrieve dashboard statistics directly from the database.
+- Support manual and automatic refresh when returning to the dashboard.
+- Display the most recent refresh timestamp.
+- Provide quick-action navigation to all six application features.
+
+The graphical dashboard and navigation system are functional. Individual graphical feature screens are currently under development. All core application operations remain available through the console interface.
+
 ### Application Infrastructure
 
 - MySQL database integration using JDBC.
@@ -72,19 +97,24 @@ All reports support predefined and custom date ranges.
 - Reusable input validation and console utilities.
 - Centralized error handling and application logging.
 - Separation of application functionality, business logic, and database operations.
+- Shared application resources and services across both interfaces.
 
 ## Planned Features
 
-- Java Swing graphical user interface (GUI).
-- Support for both console and graphical interfaces.
-- Interactive dashboard, forms, and tables.
-- Visual reporting with charts and graphical summaries.
+- Graphical menu and customer management with interactive tables and forms.
+- Graphical order creation with product selection, customization controls, and shopping cart management.
+- Graphical payment processing and checkout.
+- Graphical active order management and order history.
+- Interactive reporting with date filters, charts, and graphical summaries.
+- PDF report and receipt controls within the graphical interface.
 - Usability improvements and code optimization.
-- Comprehensive application testing.
+- Comprehensive application testing across both interfaces.
 
 ## Technologies
 
 - Java 23
+- Java Swing
+- Java2D
 - MySQL
 - JDBC
 - Apache PDFBox 3.0.8
@@ -98,12 +128,14 @@ All reports support predefined and custom date ranges.
 | --- | --- |
 | `cafe` | Application entry point |
 | `cafe.database` | Database connections and data access |
-| `cafe.features` | Application functionality |
+| `cafe.features` | Console application functionality |
+| `cafe.gui` | Graphical interface, navigation, and reusable components |
+| `cafe.gui.panels` | Dashboard and graphical feature screens |
 | `cafe.models` | Data models |
 | `cafe.navigation` | Application and document navigation |
 | `cafe.services` | Business logic and document generation |
 | `cafe.logging` | Centralized application logging |
-| `cafe.utils` | Reusable utility classes |
+| `cafe.utils` | Reusable utility classes and shared branding |
 
 ## Application Setup
 
@@ -134,6 +166,9 @@ Configure the `CAFE_DB_PASSWORD` environment variable with the local MySQL passw
 2. Verify the Java version and external dependencies.
 3. Complete the database configuration.
 4. Run `Main.java` to launch the application.
+5. Select the console or graphical interface.
+
+Users can switch between interfaces without restarting the application. During graphical interface development, the console interface provides access to all implemented application operations.
 
 ### Generated Files
 
@@ -151,7 +186,11 @@ PDF preview and printing require a supported desktop environment.
 
 **Module 05 - Development Phase: Develop the Back-End Database**
 
-The core console-based application and supporting database functionality have been implemented and tested. Future development will focus on graphical interface development, visual reporting, usability improvements, and final application testing.
+The core console-based application and supporting database functionality have been implemented and tested. Database development includes order processing, cancellations, refunds, customer-specific reordering, financial reporting, and PDF document generation.
+
+The graphical interface foundation has also been implemented, including a database-connected dashboard, collapsible sidebar, reusable components, custom branding, and dual-interface navigation. Dashboard statistics have been verified against the MySQL database.
+
+Development is currently focused on completing the graphical feature screens while maintaining the existing console functionality. Future development will include interactive forms, tables, graphical order processing, visual reporting, and comprehensive final application testing.
 
 Developed as part of the Advanced Java Programming course at Rasmussen University.
 

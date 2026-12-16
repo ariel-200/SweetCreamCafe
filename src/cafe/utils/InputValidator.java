@@ -8,13 +8,44 @@ import cafe.logging.ApplicationLogger;
 
 /**
  * Provides reusable input validation methods for the Sweet Cream Cafe Order
- * Management System. Ensures consistent input handling across application
- * features.
+ * Management System. Ensures consistent input handling across both the console
+ * and graphical interfaces.
  */
 public final class InputValidator {
 
 	// Prevent instantiation of this utility class.
 	private InputValidator() {
+	}
+
+	/**
+	 * Validates required text against its maximum permitted length.
+	 */
+	public static boolean isValidRequiredInput(String input, int maxLength) {
+
+		return input != null && !input.isEmpty() && input.length() <= maxLength;
+	}
+
+	/**
+	 * Validates an email address.
+	 */
+	public static boolean isValidEmail(String email) {
+
+		return isValidRequiredInput(email, 100) && email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+	}
+
+	/**
+	 * Validates a phone number.
+	 */
+	public static boolean isValidPhone(String phone) {
+
+		if (!isValidRequiredInput(phone, 20) || !phone.matches("[0-9()+\\- ]+")) {
+
+			return false;
+		}
+
+		String digits = phone.replaceAll("[^0-9]", "");
+
+		return digits.length() >= 10 && digits.length() <= 15;
 	}
 
 	/**
@@ -27,17 +58,19 @@ public final class InputValidator {
 			System.out.print(prompt);
 			String input = scanner.nextLine().trim();
 
+			if (isValidRequiredInput(input, maxLength)) {
+				return input;
+			}
+
 			// Validate that the input is not empty.
 			if (input.isEmpty()) {
 				ApplicationLogger.warning("Required text input was empty.");
 				System.out.println("This field cannot be empty.");
 			}
 			// Validate the maximum permitted length.
-			else if (input.length() > maxLength) {
+			else {
 				ApplicationLogger.warning("Text input exceeded maximum length.");
 				System.out.println("Please enter no more than " + maxLength + " characters.");
-			} else {
-				return input;
 			}
 		}
 	}
@@ -104,6 +137,7 @@ public final class InputValidator {
 	 * capitalization.
 	 */
 	public static boolean confirmAction(Scanner scanner, String prompt) {
+
 		while (true) {
 			System.out.print(prompt);
 			String input = scanner.nextLine().trim();
@@ -147,7 +181,7 @@ public final class InputValidator {
 		while (true) {
 			String email = getRequiredInput(scanner, prompt, 100);
 
-			if (email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+			if (isValidEmail(email)) {
 				return email;
 			}
 
@@ -164,17 +198,12 @@ public final class InputValidator {
 		while (true) {
 			String phone = getRequiredInput(scanner, prompt, 20);
 
-			if (phone.matches("[0-9()+\\- ]+")) {
-				String digits = phone.replaceAll("[^0-9]", "");
-
-				if (digits.length() >= 10 && digits.length() <= 15) {
-					return phone;
-				}
+			if (isValidPhone(phone)) {
+				return phone;
 			}
 
 			ApplicationLogger.warning("Invalid phone number entered.");
 			System.out.println("Please enter a valid phone number.");
 		}
 	}
-
 }

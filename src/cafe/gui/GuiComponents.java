@@ -117,6 +117,40 @@ public final class GuiComponents {
 	}
 
 	/**
+	 * Creates a compact horizontal statistics card for management screens.
+	 */
+	public static JPanel createCompactStatisticCard(String title, JLabel value, Type iconType) {
+
+		JPanel card = createRoundedCard();
+
+		card.setLayout(new BorderLayout(GuiTheme.SMALL_SPACING, 0));
+
+		card.setBorder(GuiTheme.createPadding(12));
+
+		JLabel icon = new JLabel(GuiIcons.createIcon(iconType, STATISTIC_ICON_SIZE, GuiTheme.PRIMARY_TEAL));
+
+		JLabel titleLabel = new JLabel(title);
+
+		titleLabel.setFont(GuiTheme.BOLD_FONT);
+
+		titleLabel.setForeground(GuiTheme.MUTED_TEXT);
+
+		value.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
+
+		value.setForeground(GuiTheme.DEEP_TEAL);
+
+		card.add(icon, BorderLayout.WEST);
+
+		card.add(titleLabel, BorderLayout.CENTER);
+
+		card.add(value, BorderLayout.EAST);
+
+		card.setPreferredSize(new Dimension(220, 68));
+
+		return card;
+	}
+
+	/**
 	 * Creates a clickable dashboard card with a centered icon, title, and
 	 * description.
 	 */

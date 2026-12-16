@@ -45,6 +45,8 @@ public class OrderDetailsDialog extends JDialog {
 
 	private final JPanel details = new JPanel();
 
+	private final JButton receiptButton = GuiTheme.createSecondaryButton("View Receipt");
+
 	private record OrderDetails(SavedOrder order, List<SavedOrderItem> items, Refund refund) {
 	}
 
@@ -74,11 +76,16 @@ public class OrderDetailsDialog extends JDialog {
 
 		content.add(scrollPane, BorderLayout.CENTER);
 
+		receiptButton.setEnabled(false);
+		receiptButton.addActionListener(_ -> DocumentOptionsDialog.showReceipt(this, orderId));
+
 		JButton closeButton = GuiTheme.createPrimaryButton("Close");
 		closeButton.addActionListener(_ -> dispose());
 
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, GuiTheme.SMALL_SPACING, 0));
 		actions.setOpaque(false);
+
+		actions.add(receiptButton);
 		actions.add(closeButton);
 
 		content.add(actions, BorderLayout.SOUTH);
@@ -235,6 +242,8 @@ public class OrderDetailsDialog extends JDialog {
 			addCard(refundCard);
 		}
 
+		receiptButton.setEnabled(true);
+
 		details.revalidate();
 		details.repaint();
 	}
@@ -299,9 +308,13 @@ public class OrderDetailsDialog extends JDialog {
 
 	private void showLoadError(String message) {
 
+		receiptButton.setEnabled(false);
+
 		details.removeAll();
+
 		JLabel error = new JLabel(message);
 		error.setForeground(GuiTheme.DANGER);
+
 		details.add(error);
 		details.revalidate();
 		details.repaint();

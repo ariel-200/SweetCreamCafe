@@ -74,7 +74,7 @@ public class OrderHistoryPanel extends JPanel {
 
 	private final JButton receiptButton = GuiTheme.createSecondaryButton("View Receipt");
 
-	private final JButton refundButton = GuiTheme.createDangerButton("Refund Order");
+	private final JButton refundButton = GuiTheme.createSecondaryButton("Refund Order", GuiTheme.REFUNDED_TEXT);
 
 	private final JLabel orderCount = GuiTheme.createMutedLabel("Loading orders...");
 

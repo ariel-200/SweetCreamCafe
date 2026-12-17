@@ -10,7 +10,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -570,22 +569,13 @@ public class CustomerManagementPanel extends JPanel {
 		boolean hasSelection = customer != null && !loadingCustomers && !updatingCustomer;
 
 		editButton.setEnabled(hasSelection);
-
 		statusButton.setEnabled(hasSelection);
 
 		boolean activate = customer != null && !customer.isActive();
 
 		statusButton.setText(activate ? "Activate Customer" : "Deactivate Customer");
 
-		statusButton.setBackground(GuiTheme.WHITE);
-
 		statusButton.setForeground(
 				!hasSelection ? GuiTheme.MUTED_TEXT : activate ? GuiTheme.COMPLETED_TEXT : GuiTheme.DANGER);
-
-		statusButton.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createLineBorder(
-						!hasSelection ? GuiTheme.BORDER_COLOR : activate ? GuiTheme.COMPLETED_TEXT : GuiTheme.DANGER),
-
-				BorderFactory.createEmptyBorder(12, 20, 12, 20)));
 	}
 }

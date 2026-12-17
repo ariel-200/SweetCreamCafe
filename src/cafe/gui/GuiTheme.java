@@ -3,15 +3,21 @@ package cafe.gui;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.Insets;
+import java.awt.Rectangle;
 
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
+import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.metal.MetalButtonUI;
 
 /**
  * Defines the shared Sweet Cream Café graphical interface theme. Provides
@@ -87,6 +93,10 @@ public final class GuiTheme {
 		UIManager.put("Button.background", PRIMARY_TEAL);
 		UIManager.put("Button.foreground", WHITE);
 
+		// Apply consistent button focus styling throughout the application.
+		UIManager.put("ButtonUI", CafeButtonUI.class.getName());
+		UIManager.put(CafeButtonUI.class.getName(), CafeButtonUI.class);
+
 		UIManager.put("Panel.background", PALE_TEAL);
 
 		UIManager.put("TextField.font", defaultFont);
@@ -127,6 +137,41 @@ public final class GuiTheme {
 	}
 
 	/**
+	 * Replaces the default text focus rectangle with a clean, contrasting indicator
+	 * along the bottom of the button.
+	 */
+	public static class CafeButtonUI extends MetalButtonUI {
+
+		public static ComponentUI createUI(JComponent component) {
+
+			return new CafeButtonUI();
+		}
+
+		@Override
+		protected void paintFocus(Graphics graphics, AbstractButton button, Rectangle viewRect, Rectangle textRect,
+				Rectangle iconRect) {
+
+			Color background = button.getBackground();
+
+			int brightness = (background.getRed() * 299 + background.getGreen() * 587 + background.getBlue() * 114)
+					/ 1000;
+
+			Graphics focus = graphics.create();
+
+			try {
+
+				focus.setColor(brightness < 150 ? WHITE : DEEP_TEAL);
+
+				focus.fillRect(5, button.getHeight() - 6, Math.max(0, button.getWidth() - 10), 2);
+
+			} finally {
+
+				focus.dispose();
+			}
+		}
+	}
+
+	/**
 	 * Creates a consistently styled primary action button.
 	 */
 	public static JButton createPrimaryButton(String text) {
@@ -134,12 +179,18 @@ public final class GuiTheme {
 		return createButton(text, PRIMARY_TEAL, WHITE);
 	}
 
-	/**
-	 * Creates a secondary action button.
-	 */
 	public static JButton createSecondaryButton(String text) {
 
-		return createButton(text, SOFT_MINT, DEEP_TEAL);
+		return createSecondaryButton(text, DEEP_TEAL);
+	}
+
+	/**
+	 * Creates a secondary action with the shared mint background and a semantic
+	 * text color.
+	 */
+	public static JButton createSecondaryButton(String text, Color foreground) {
+
+		return createButton(text, SOFT_MINT, foreground);
 	}
 
 	/**

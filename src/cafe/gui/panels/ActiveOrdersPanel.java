@@ -71,11 +71,11 @@ public class ActiveOrdersPanel extends JPanel {
 
 	private final JButton detailsButton = GuiTheme.createSecondaryButton("View Details");
 
-	private final JButton prepareButton = GuiTheme.createSecondaryButton("Start Preparing");
+	private final JButton prepareButton = GuiTheme.createSecondaryButton("Start Preparing", GuiTheme.PREPARING_TEXT);
 
-	private final JButton completeButton = GuiTheme.createPrimaryButton("Complete Order");
+	private final JButton completeButton = GuiTheme.createSecondaryButton("Complete Order", GuiTheme.COMPLETED_TEXT);
 
-	private final JButton cancelButton = GuiTheme.createDangerButton("Cancel Order");
+	private final JButton cancelButton = GuiTheme.createSecondaryButton("Cancel Order", GuiTheme.DANGER);
 
 	private final JLabel orderCount = GuiTheme.createMutedLabel("Loading orders...");
 

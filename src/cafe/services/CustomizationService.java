@@ -79,6 +79,49 @@ public class CustomizationService {
 	}
 
 	/**
+	 * Formats the current recipe for the graphical order and cart.
+	 */
+	public String getRecipeSummary(OrderItem item) {
+
+		List<String> parts = new ArrayList<>();
+
+		for (String type : getCustomizationTypes(item)) {
+
+			List<SelectedCustomization> options = getOptionsByType(item, type);
+
+			for (SelectedCustomization selection : options) {
+
+				String name = selection.getOption().getName();
+
+				name = switch (type) {
+				case "Refresher Base" -> name + " Base";
+				case "Sweetness" -> "None".equals(name) ? "No Sweetness" : name + " Sweetness";
+				case "Ice" -> "None".equals(name) ? "No Ice" : name + " Ice";
+				case "Syrup", "Cold Foam", "Drizzle" -> name + " " + type;
+				default -> name;
+				};
+
+				if (selection.getQuantity() > 0) {
+
+					parts.add(name + (isQuantityBasedType(type) ? " x" + selection.getQuantity() : ""));
+
+				} else if (selection.getOption().getDefaultQuantity() > 0
+						&& (isQuantityBasedType(type) || isToggleSelectionType(type))) {
+
+					parts.add("No " + name);
+				}
+			}
+
+			if ("Milk".equals(type) && options.stream().noneMatch(option -> option.getQuantity() > 0)) {
+
+				parts.add("No Milk");
+			}
+		}
+
+		return String.join(" · ", parts);
+	}
+
+	/**
 	 * Determines whether a customization type permits only one selected option.
 	 */
 	public boolean isSingleSelectionType(String type) {

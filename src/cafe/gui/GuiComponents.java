@@ -8,14 +8,20 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.math.BigDecimal;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 
 import cafe.gui.GuiIcons.Type;
@@ -463,6 +469,114 @@ public final class GuiComponents {
 		} finally {
 
 			g.dispose();
+		}
+	}
+
+	/**
+	 * Creates a transparent panel with vertically arranged components.
+	 */
+	public static JPanel createVerticalPanel() {
+
+		JPanel panel = new JPanel();
+
+		panel.setOpaque(false);
+		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+		return panel;
+	}
+
+	/**
+	 * Applies compact sizing to secondary workspace controls.
+	 */
+	public static void styleCompactButton(JButton button) {
+
+		button.setMargin(new Insets(3, 8, 3, 8));
+
+		int extraWidth = button.getText().length() > 1 ? 24 : 0;
+
+		button.setPreferredSize(new Dimension(button.getPreferredSize().width + extraWidth, 32));
+	}
+
+	/**
+	 * Creates a top-aligned scrollable area that follows the viewport width.
+	 */
+	public static JScrollPane createVerticalScrollPane(JComponent content) {
+
+		ScrollableContentPanel viewport = new ScrollableContentPanel();
+
+		viewport.add(content, BorderLayout.NORTH);
+
+		JScrollPane scroll = new JScrollPane(viewport);
+
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+
+		scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+
+		scroll.getViewport().setBackground(GuiTheme.WHITE);
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+		return scroll;
+	}
+
+	/**
+	 * Formats monetary values consistently in the ordering interface.
+	 */
+	public static String formatMoney(BigDecimal amount) {
+
+		return String.format(Locale.US, "$%.2f", amount);
+	}
+
+	/**
+	 * Escapes and wraps label text within a specified display width.
+	 */
+	public static String wrapText(String text, int width) {
+
+		return "<html><div style='width:" + width + "px'>"
+				+ text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</div></html>";
+	}
+
+	/**
+	 * Prevents horizontal overflow while allowing vertical scrolling.
+	 */
+	private static class ScrollableContentPanel extends JPanel implements Scrollable {
+
+		private static final long serialVersionUID = 1L;
+
+		ScrollableContentPanel() {
+
+			super(new BorderLayout());
+
+			setBackground(GuiTheme.WHITE);
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize() {
+
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+
+			return 16;
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+
+			return Math.max(16, visible.height - 16);
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+
+			return false;
 		}
 	}
 

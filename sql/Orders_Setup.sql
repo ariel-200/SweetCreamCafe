@@ -124,12 +124,13 @@ VALUES
     ('Temperature', 'Iced', 0.00),
 
     -- Milk choices
-    ('Milk', 'Whole Milk', 0.00),
-    ('Milk', '2% Milk', 0.00),
-    ('Milk', 'Skim Milk', 0.00),
-    ('Milk', 'Oat Milk', 0.00),
-    ('Milk', 'Almond Milk', 0.00),
-    ('Milk', 'Soy Milk', 0.00),
+	('Milk', 'Whole Milk', 0.00),
+	('Milk', '2% Milk', 0.00),
+	('Milk', 'Skim Milk', 0.00),
+	('Milk', 'Oat Milk', 0.00),
+	('Milk', 'Almond Milk', 0.00),
+	('Milk', 'Soy Milk', 0.00),
+	('Milk', 'Coconut Milk', 0.00),
 
     -- Refresher bases
     ('Refresher Base', 'Water', 0.00),

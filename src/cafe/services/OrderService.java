@@ -158,7 +158,8 @@ public class OrderService {
 			String type = current.getOption().getCustomizationType();
 			String name = current.getOption().getName();
 
-			if (customizationService.isQuantityBasedType(type) || customizationService.isToggleSelectionType(type)) {
+			if (customizationService.isQuantityBasedType(type) || customizationService.isToggleSelectionType(type)
+					|| ("Milk".equals(type) && !"Refreshers".equals(item.getMenuItem().getCategory()))) {
 
 				boolean previouslySelected = savedCustomizations.stream().anyMatch(
 						saved -> type.equals(saved.customizationType()) && name.equals(saved.customizationName()));
@@ -274,6 +275,29 @@ public class OrderService {
 		item.setQuantity(quantity);
 
 		ApplicationLogger.info("Updated order item quantity.");
+	}
+
+	/**
+	 * Replaces a configured order line, preserving its cart position.
+	 */
+	public void replaceItem(Order order, int lineNumber, List<OrderItem> replacements) {
+
+		OrderItem original = getOrderItem(order, lineNumber);
+
+		for (OrderItem replacement : replacements) {
+
+			validateMenuItem(replacement.getMenuItem());
+			validateQuantity(replacement.getQuantity());
+
+			if (replacement.getMenuItem().getMenuItemId() != original.getMenuItem().getMenuItemId()) {
+
+				throw new IllegalArgumentException("Replacement must use the original product.");
+			}
+		}
+
+		order.replaceItem(original, replacements);
+
+		ApplicationLogger.info("Updated order item customizations.");
 	}
 
 	/**

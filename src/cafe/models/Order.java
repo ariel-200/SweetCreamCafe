@@ -74,6 +74,24 @@ public class Order {
 	}
 
 	/**
+	 * Replaces an order line with one or more configured items.
+	 */
+	public void replaceItem(OrderItem original, List<OrderItem> replacements) {
+
+		int index = items.indexOf(original);
+
+		List<OrderItem> newItems = List.copyOf(replacements);
+
+		if (index < 0 || newItems.isEmpty()) {
+
+			throw new IllegalArgumentException("Invalid order item replacement.");
+		}
+
+		items.remove(index);
+		items.addAll(index, newItems);
+	}
+
+	/**
 	 * Removes an item from the order.
 	 */
 	public boolean removeItem(OrderItem item) {

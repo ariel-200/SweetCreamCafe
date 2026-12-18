@@ -173,7 +173,7 @@ public class DashboardPanel extends JPanel {
 	}
 
 	/**
-	 * Creates the dashboard heading, development notice, and refresh control.
+	 * Creates the dashboard heading and refresh control.
 	 */
 	private JPanel createDashboardHeader() {
 
@@ -182,16 +182,6 @@ public class DashboardPanel extends JPanel {
 		header.setOpaque(false);
 
 		JPanel heading = GuiComponents.createPageHeading("Dashboard", "Welcome to Sweet Cream Café!");
-
-		// Temporary notice during graphical development.
-		JLabel developmentNotice = GuiTheme.createMutedLabel("<html>Graphical features are under development. "
-				+ "Please use the console interface for other operations.</html>");
-
-		developmentNotice.setAlignmentX(LEFT_ALIGNMENT);
-
-		heading.add(Box.createVerticalStrut(GuiTheme.SMALL_SPACING));
-
-		heading.add(developmentNotice);
 
 		header.add(heading, BorderLayout.CENTER);
 

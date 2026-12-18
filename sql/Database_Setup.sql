@@ -58,7 +58,11 @@ FROM (
     ROW('Gingerbread Latte', 'Espresso, milk, gingerbread syrup, cinnamon, and whipped cream.', 'Holiday', 6.25),
     ROW('Sugar Cookie Latte', 'Espresso, milk, sugar cookie syrup, and festive sprinkles.', 'Holiday', 6.25),
     ROW('White Chocolate Cranberry Matcha', 'Matcha, milk, white chocolate, and cranberry flavoring.', 'Holiday', 6.75),
-    ROW('Holiday Hot Chocolate', 'Milk, chocolate, marshmallows, and peppermint topping.', 'Holiday', 5.25)
+    ROW('Holiday Hot Chocolate', 'Milk, chocolate, marshmallows, and peppermint topping.', 'Holiday', 5.25),
+    
+    -- Additional bakery products
+	ROW('Vanilla Bean Scone', 'Sweet and buttery vanilla bean scone.', 'Bakery', 3.75),
+	ROW('Double Chocolate Muffin', 'Rich chocolate muffin with chocolate chips.', 'Bakery', 3.75)
 
 ) AS seed(name, description, category, base_price)
 WHERE NOT EXISTS (

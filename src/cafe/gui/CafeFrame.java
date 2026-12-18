@@ -318,15 +318,15 @@ public class CafeFrame extends JFrame {
 
 		registerScreen("dashboard", "Dashboard", GuiIcons.Type.DASHBOARD, dashboardPanel);
 
-		registerScreen("menu", "Menu Management", GuiIcons.Type.MENU, new MenuManagementPanel());
-
-		registerScreen("customers", "Customers", GuiIcons.Type.CUSTOMERS, new CustomerManagementPanel());
-
 		registerScreen("createOrder", "Create Order", GuiIcons.Type.CREATE_ORDER, new CreateOrderPanel());
 
 		registerScreen("activeOrders", "Active Orders", GuiIcons.Type.ACTIVE_ORDERS, new ActiveOrdersPanel());
 
 		registerScreen("orderHistory", "Order History", GuiIcons.Type.ORDER_HISTORY, new OrderHistoryPanel());
+
+		registerScreen("menu", "Menu Management", GuiIcons.Type.MENU, new MenuManagementPanel());
+
+		registerScreen("customers", "Customers", GuiIcons.Type.CUSTOMERS, new CustomerManagementPanel());
 
 		registerScreen("reports", "Reports", GuiIcons.Type.REPORTS, new ReportsPanel());
 

@@ -16,7 +16,7 @@ import cafe.features.Reports;
 public class NavigationSystem {
 
 	private final ConsoleNav mainNav = new ConsoleNav("SWEET CREAM CAFÉ", "Order Management System", "Exit Application",
-			"Menu Management", "Customer Management", "Create New Order", "Active Orders", "Order History", "Reports",
+			"Create New Order", "Active Orders", "Order History", "Menu Management", "Customer Management", "Reports",
 			"Switch to Graphical Interface");
 
 	// Initialize application feature classes.
@@ -45,23 +45,23 @@ public class NavigationSystem {
 			switch (choice) {
 
 			case "1":
-				menuManagement.start(scanner);
-				break;
-
-			case "2":
-				customerManagement.start(scanner);
-				break;
-
-			case "3":
 				createOrder.start(scanner);
 				break;
 
-			case "4":
+			case "2":
 				activeOrders.start(scanner);
 				break;
 
-			case "5":
+			case "3":
 				orderHistory.start(scanner);
+				break;
+
+			case "4":
+				menuManagement.start(scanner);
+				break;
+
+			case "5":
+				customerManagement.start(scanner);
 				break;
 
 			case "6":

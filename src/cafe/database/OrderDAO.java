@@ -10,6 +10,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import cafe.logging.ApplicationLogger;
@@ -53,6 +54,8 @@ public class OrderDAO {
 			connection.setAutoCommit(false);
 
 			try {
+				// Verify that every product is still eligible for purchase.
+				validateProductsForCheckout(connection, order);
 				// Save the main order record.
 				orderId = insertOrder(connection, order, payment);
 
@@ -86,6 +89,48 @@ public class OrderDAO {
 		ApplicationLogger.info("Successfully saved order ID " + orderId + ".");
 
 		return orderId;
+	}
+
+	/**
+	 * Revalidates products and locks their records until checkout completes.
+	 */
+	private void validateProductsForCheckout(Connection connection, Order order) throws SQLException {
+
+		String sql = """
+				SELECT category, is_available, is_active
+				FROM menu_items
+				WHERE menu_item_id = ?
+				FOR UPDATE
+				""";
+
+		// Lock products in a consistent order.
+		List<OrderItem> items = new ArrayList<>(order.getItems());
+		items.sort(Comparator.comparingInt(item -> item.getMenuItem().getMenuItemId()));
+
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+			for (OrderItem item : items) {
+
+				statement.setInt(1, item.getMenuItem().getMenuItemId());
+
+				try (ResultSet results = statement.executeQuery()) {
+
+					String name = item.getMenuItem().getName();
+
+					if (!results.next() || !results.getBoolean("is_available") || !results.getBoolean("is_active")) {
+
+						throw new IllegalArgumentException(
+								name + " is no longer available. Remove it from the current order.");
+					}
+
+					if (!item.getMenuItem().getCategory().equals(results.getString("category"))) {
+
+						throw new IllegalArgumentException(
+								name + " has changed categories. Remove it and add it again.");
+					}
+				}
+			}
+		}
 	}
 
 	/**

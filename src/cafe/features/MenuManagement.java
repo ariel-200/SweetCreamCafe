@@ -317,6 +317,11 @@ public class MenuManagement {
 
 		ConsoleDisplay.printDivider("=", 40);
 
+		if (updatedCategory != null) {
+			System.out.println(
+					"Changing the category will reset the product's customization options and default recipe.");
+		}
+
 		// Require confirmation before saving changes.
 		if (!InputValidator.confirmAction(scanner, "Save product changes (Y/N): ")) {
 

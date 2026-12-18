@@ -17,6 +17,7 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -621,7 +622,17 @@ public class CheckoutDialog extends JDialog {
 
 		setSaving(false);
 
-		GuiForm.showValidationMessage(validation, "Unable to save the order. Please try again.");
+		if (cause instanceof IllegalArgumentException) {
+
+			GuiForm.showValidationMessage(validation, "Review the current order and try again.");
+
+			JOptionPane.showMessageDialog(this, cause.getMessage(), "Unable to Complete Checkout",
+					JOptionPane.WARNING_MESSAGE);
+
+		} else {
+
+			GuiForm.showValidationMessage(validation, "Unable to save the order. Please try again.");
+		}
 	}
 
 	/**

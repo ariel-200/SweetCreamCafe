@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +23,9 @@ public class MenuItemDAO {
 	 * ignored, allowing employees to retrieve all products or search using multiple
 	 * criteria.
 	 */
+
+	private final CustomizationDAO customizationDAO = new CustomizationDAO();
+
 	public List<MenuItem> getMenuItems(String name, Integer menuItemId, String category, Boolean available,
 			Boolean active) throws SQLException {
 
@@ -151,33 +155,55 @@ public class MenuItemDAO {
 	}
 
 	/**
-	 * Adds a new menu item to the database. New products are available and active
-	 * by default.
+	 * Adds a new menu item and its category recipe in one transaction. New products
+	 * are available and active by default.
 	 */
 	public boolean addMenuItem(String name, String description, String category, BigDecimal basePrice)
 			throws SQLException {
 
-		String sql = "INSERT INTO menu_items " + "(name, description, category, base_price) " + "VALUES (?, ?, ?, ?)";
+		String sql = "INSERT INTO menu_items (name, description, category, base_price) VALUES (?, ?, ?, ?)";
 
-		try (Connection connection = DatabaseConnection.getConnection();
-				PreparedStatement statement = connection.prepareStatement(sql)) {
+		try (Connection connection = DatabaseConnection.getConnection()) {
 
-			// Assign product information to the SQL parameters.
-			statement.setString(1, name);
-			statement.setString(2, description);
-			statement.setString(3, category);
-			statement.setBigDecimal(4, basePrice);
+			connection.setAutoCommit(false);
 
-			// Insert the new product into the database.
-			int rowsAffected = statement.executeUpdate();
+			try {
 
-			if (rowsAffected > 0) {
+				int menuItemId;
+
+				try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
+					statement.setString(1, name);
+					statement.setString(2, description);
+					statement.setString(3, category);
+					statement.setBigDecimal(4, basePrice);
+
+					if (statement.executeUpdate() == 0) {
+						connection.rollback();
+						return false;
+					}
+
+					try (ResultSet keys = statement.getGeneratedKeys()) {
+
+						if (!keys.next()) {
+							throw new SQLException("Unable to retrieve the new product ID.");
+						}
+
+						menuItemId = keys.getInt(1);
+					}
+				}
+
+				customizationDAO.replaceCategoryCustomizations(connection, menuItemId, category);
+
+				connection.commit();
+
 				ApplicationLogger.info("New menu item added successfully: " + name + ".");
 				return true;
-			}
 
-			ApplicationLogger.warning("Menu item insertion affected no rows.");
-			return false;
+			} catch (SQLException | RuntimeException exception) {
+				rollbackTransaction(connection, exception);
+				throw exception;
+			}
 		}
 	}
 
@@ -233,26 +259,75 @@ public class MenuItemDAO {
 
 		parameters.add(menuItemId);
 
-		try (Connection connection = DatabaseConnection.getConnection();
-				PreparedStatement statement = connection.prepareStatement(sql)) {
+		try (Connection connection = DatabaseConnection.getConnection()) {
 
-			// Assign values to their corresponding placeholders.
-			for (int i = 0; i < parameters.size(); i++) {
-				statement.setObject(i + 1, parameters.get(i));
-			}
+			connection.setAutoCommit(false);
 
-			// Execute the update and verify the result.
-			int rowsUpdated = statement.executeUpdate();
+			try {
 
-			if (rowsUpdated > 0) {
+				// Preserve existing recipes unless the category actually changes.
+				boolean categoryChanged = category != null
+						&& !category.equals(getCurrentCategory(connection, menuItemId));
+
+				int rowsUpdated;
+
+				try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+					for (int i = 0; i < parameters.size(); i++) {
+						statement.setObject(i + 1, parameters.get(i));
+					}
+
+					rowsUpdated = statement.executeUpdate();
+				}
+
+				if (rowsUpdated == 0) {
+					connection.rollback();
+					ApplicationLogger.warning("Menu item update affected no rows. ID: " + menuItemId);
+					return false;
+				}
+
+				if (categoryChanged) {
+					customizationDAO.replaceCategoryCustomizations(connection, menuItemId, category);
+				}
+
+				connection.commit();
+
 				ApplicationLogger.info("Menu item ID " + menuItemId + " updated successfully.");
 				return true;
+
+			} catch (SQLException | RuntimeException exception) {
+				rollbackTransaction(connection, exception);
+				throw exception;
 			}
-
-			ApplicationLogger.warning("Menu item update affected no rows. ID: " + menuItemId);
-
-			return false;
 		}
 	}
 
+	/**
+	 * Retrieves and locks the current product category during an update.
+	 */
+	private String getCurrentCategory(Connection connection, int menuItemId) throws SQLException {
+
+		String sql = "SELECT category FROM menu_items WHERE menu_item_id = ? FOR UPDATE";
+
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+			statement.setInt(1, menuItemId);
+
+			try (ResultSet results = statement.executeQuery()) {
+				return results.next() ? results.getString("category") : null;
+			}
+		}
+	}
+
+	/**
+	 * Rolls back an unsuccessful menu update without losing the original error.
+	 */
+	private void rollbackTransaction(Connection connection, Exception exception) {
+
+		try {
+			connection.rollback();
+		} catch (SQLException rollbackException) {
+			exception.addSuppressed(rollbackException);
+		}
+	}
 }

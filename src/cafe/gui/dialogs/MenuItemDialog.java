@@ -251,9 +251,14 @@ public class MenuItemDialog extends JDialog {
 			return;
 		}
 
-		int confirmation = JOptionPane.showConfirmDialog(this,
-				editing ? "Save changes to " + name + "?" : "Add " + name + " to the menu?", "Confirm Save",
-				JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+		String message = editing ? "Save changes to " + name + "?" : "Add " + name + " to the menu?";
+
+		if (editing && changes.category() != null) {
+			message += "\nChanging the category will reset the product's customization options and default recipe.";
+		}
+
+		int confirmation = JOptionPane.showConfirmDialog(this, message, "Confirm Save", JOptionPane.YES_NO_OPTION,
+				JOptionPane.QUESTION_MESSAGE);
 
 		if (confirmation == JOptionPane.YES_OPTION) {
 

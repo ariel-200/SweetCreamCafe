@@ -1,43 +1,42 @@
-
 # Sweet Cream Café
 
-A Java-based order management system designed to streamline café operations through menu management, customer management, order processing, financial reporting, and database integration.
+A Java-based order management system designed to streamline café operations through order processing, menu management, customer management, financial reporting, and database integration.
 
-The application supports both console and graphical interfaces, with shared business logic and database functionality.
+The application supports both console and graphical interfaces, with shared business logic, database functionality, and document generation.
 
 ## Implemented Features
 
-### Menu Management
+### Interactive Dashboard
 
-- View, search, and add menu items.
-- Update product information and pricing.
-- Manage product availability and active status.
-
-### Customer Management
-
-- Register and search customer records.
-- Update customer information.
-- Deactivate and reactivate customer accounts.
+- Display daily net sales, active orders, today's orders, and active menu products.
+- Retrieve current business statistics directly from the database.
+- Support manual and automatic refresh.
+- Display the most recent refresh timestamp.
+- Provide quick-action navigation to all six application features.
 
 ### Order Creation and Customization
 
 - Create orders for existing customers, new customers, or guests.
+- Browse menu categories and products using custom illustrated cards.
 - Load default drink recipes and product-specific customization options.
 - Customize beverages individually or together.
-- Manage shopping cart products, quantities, and customizations.
+- Manage products, quantities, and customizations through a collapsible shopping cart.
 - Reorder previous purchases using current pricing and availability.
 - Automatically calculate prices, customization charges, and sales tax.
 
 ### Payment Processing and Checkout
 
-- Process cash and simulated card payments.
+- Review order details and customer information before checkout.
+- Process simulated cash and card payments.
 - Validate payment amounts and calculate change.
-- Save completed transactions to the database.
+- Revalidate product availability and active status before completing checkout.
+- Save orders, purchased products, customizations, and payment information to the database.
 - Display customer receipts after successful checkout.
 
 ### Active Orders
 
 - View pending and preparing orders.
+- Search and filter active orders.
 - Review order details and preparation instructions.
 - Manage order statuses and completion timestamps.
 - Cancel paid orders and issue full refunds.
@@ -45,10 +44,27 @@ The application supports both console and graphical interfaces, with shared busi
 ### Order History
 
 - View completed, cancelled, and refunded orders.
-- Search previous orders by customer name.
+- Search and filter historical orders.
 - Retrieve original purchase details and customer receipts.
 - Process full refunds for completed orders.
 - Record refund reasons, amounts, payment methods, and processing dates.
+- Preserve historical product prices and customization details.
+
+### Menu Management
+
+- View, search, filter, and add menu products.
+- Update product information and pricing.
+- Manage product availability and active status.
+- Automatically assign customization options and default recipes to new beverages.
+- Update customization options when a product changes categories.
+- Preserve existing recipes when other product information is modified.
+
+### Customer Management
+
+- Register and search customer records.
+- Update customer contact information.
+- Deactivate and reactivate customer accounts.
+- Associate registered customers with orders and previous purchases.
 
 ### Reports
 
@@ -57,58 +73,36 @@ The application supports both console and graphical interfaces, with shared busi
 - Product Sales Report — quantities sold, refunded quantities, and revenue.
 - Order History Report — detailed transaction history.
 
-All reports support predefined and custom date ranges.
+All reports support predefined and custom date ranges, graphical results, and PDF document generation.
 
 ### PDF Documents
 
 - Generate branded PDF reports and customer receipts.
 - Display a custom café logo, consistent styling, and color-coded order statuses.
 - Include purchase details, customizations, payment totals, and applicable refund information on receipts.
-- Preview, save, and print documents.
+- Preview, save, and print PDF documents.
 - Support automatic pagination and page numbering.
 
 ### Graphical User Interface
 
-- Java Swing application window with custom café branding.
-- Support for switching between console and graphical interfaces.
-- Reusable application theme, components, and vector icons.
-- Consistent colors, typography, and component styling.
+- Java Swing application with custom Sweet Cream Café branding.
+- Interactive dashboard and six fully implemented feature screens.
 - Collapsible sidebar with icon-based navigation and tooltips.
 - Responsive layouts that adjust to available workspace.
-- Shared café logo across graphical components and PDF documents.
-
-### Interactive Dashboard
-
-- Display current daily net sales.
-- Display pending and preparing order counts.
-- Display the number of orders placed today.
-- Display the number of active menu products.
-- Retrieve dashboard statistics directly from the database.
-- Support manual and automatic refresh when returning to the dashboard.
-- Display the most recent refresh timestamp.
-- Provide quick-action navigation to all six application features.
-
-The graphical dashboard and navigation system are functional. Individual graphical feature screens are currently under development. All core application operations remain available through the console interface.
+- Reusable application theme, components, dialogs, and vector icons.
+- Consistent colors, typography, tables, and button styling.
+- Custom illustrated menu categories and product images.
+- Support for switching between console and graphical interfaces without restarting the application.
 
 ### Application Infrastructure
 
 - MySQL database integration using JDBC.
 - Prepared statements, database transactions, and data integrity constraints.
-- Reusable input validation and console utilities.
+- Monetary calculations using BigDecimal.
+- Reusable input validation and application utilities.
 - Centralized error handling and application logging.
-- Separation of application functionality, business logic, and database operations.
+- Separation of presentation, business logic, data models, and database operations.
 - Shared application resources and services across both interfaces.
-
-## Planned Features
-
-- Graphical menu and customer management with interactive tables and forms.
-- Graphical order creation with product selection, customization controls, and shopping cart management.
-- Graphical payment processing and checkout.
-- Graphical active order management and order history.
-- Interactive reporting with date filters, charts, and graphical summaries.
-- PDF report and receipt controls within the graphical interface.
-- Usability improvements and code optimization.
-- Comprehensive application testing across both interfaces.
 
 ## Technologies
 
@@ -124,18 +118,23 @@ The graphical dashboard and navigation system are functional. Individual graphic
 
 ## Project Structure
 
-| Package | Responsibility |
+| Package or Directory | Responsibility |
 | --- | --- |
 | `cafe` | Application entry point |
 | `cafe.database` | Database connections and data access |
 | `cafe.features` | Console application functionality |
-| `cafe.gui` | Graphical interface, navigation, and reusable components |
+| `cafe.gui` | Graphical interface, application theme, icons, and navigation |
+| `cafe.gui.components` | Reusable graphical components |
+| `cafe.gui.dialogs` | Interactive forms, dialogs, and document previews |
 | `cafe.gui.panels` | Dashboard and graphical feature screens |
-| `cafe.models` | Data models |
-| `cafe.navigation` | Application and document navigation |
+| `cafe.models` | Application data models |
+| `cafe.navigation` | Console and document navigation |
 | `cafe.services` | Business logic and document generation |
 | `cafe.logging` | Centralized application logging |
-| `cafe.utils` | Reusable utility classes and shared branding |
+| `cafe.utils` | Reusable utilities and shared branding |
+| `src/resources/menu-images` | Custom menu product and category illustrations |
+| `sql` | Database setup scripts |
+| `lib` | External Java dependencies |
 
 ## Application Setup
 
@@ -152,23 +151,38 @@ Ensure both libraries are included in the Java Build Path in Eclipse.
 
 The application connects to a local MySQL database named `sweet_cream_cafe`.
 
-Execute the following SQL scripts in MySQL Workbench in the listed order:
+For a new database installation, execute the following SQL scripts in MySQL Workbench in the listed order:
 
 1. `sql/Database_Setup.sql`
 2. `sql/Orders_Setup.sql`
 3. `sql/Refunds_Setup.sql`
 
+These scripts establish the database tables, relationships, menu products, customization options, and default drink recipes.
+
+The initial menu contains 28 products across five categories:
+
+- Coffee
+- Tea
+- Refreshers
+- Bakery
+- Holiday
+
+The default database connection uses localhost, port 3306, and the MySQL root account.
+
 Configure the `CAFE_DB_PASSWORD` environment variable with the local MySQL password before running the application.
+
+Existing databases should not have the initial recipe setup script rerun unnecessarily, as it may reset product-specific default recipes.
 
 ### Running the Application
 
 1. Import the SweetCreamCafe project into Eclipse.
-2. Verify the Java version and external dependencies.
+2. Verify that Java 23 and the required external dependencies are configured.
 3. Complete the database configuration.
-4. Run `Main.java` to launch the application.
-5. Select the console or graphical interface.
+4. Ensure the MySQL server is running.
+5. Run `Main.java` to launch the application.
+6. Select the console or graphical interface.
 
-Users can switch between interfaces without restarting the application. During graphical interface development, the console interface provides access to all implemented application operations.
+Users can switch between interfaces without restarting the application. Both interfaces provide access to the application's core operations.
 
 ### Generated Files
 
@@ -177,23 +191,14 @@ Users can switch between interfaces without restarting the application. During g
 | `logs/` | Application logs |
 | `exports/reports/` | Saved PDF reports |
 | `exports/receipts/` | Saved PDF customer receipts |
+| `bin/` | Compiled Java classes and resources |
 
 These directories are generated locally as needed and excluded from version control.
 
 PDF preview and printing require a supported desktop environment.
 
-## Development Status
-
-**Module 05 - Development Phase: Develop the Back-End Database**
-
-The core console-based application and supporting database functionality have been implemented and tested. Database development includes order processing, cancellations, refunds, customer-specific reordering, financial reporting, and PDF document generation.
-
-The graphical interface foundation has also been implemented, including a database-connected dashboard, collapsible sidebar, reusable components, custom branding, and dual-interface navigation. Dashboard statistics have been verified against the MySQL database.
-
-Development is currently focused on completing the graphical feature screens while maintaining the existing console functionality. Future development will include interactive forms, tables, graphical order processing, visual reporting, and comprehensive final application testing.
-
-Developed as part of the Advanced Java Programming course at Rasmussen University.
-
 ## Author
 
 Ariel Blackwell
+
+Developed as part of the Advanced Java Programming course at Rasmussen University.

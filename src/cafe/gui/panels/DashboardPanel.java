@@ -235,11 +235,6 @@ public class DashboardPanel extends JPanel {
 
 		actionsPanel.setOpaque(false);
 
-		actionsPanel.add(createAction("Menu Management", "Manage products and pricing.", Type.MENU, "menu"));
-
-		actionsPanel
-				.add(createAction("Customer Management", "Manage customer information.", Type.CUSTOMERS, "customers"));
-
 		actionsPanel
 				.add(createAction("Create New Order", "Build and process orders.", Type.CREATE_ORDER, "createOrder"));
 
@@ -248,6 +243,11 @@ public class DashboardPanel extends JPanel {
 
 		actionsPanel.add(
 				createAction("Order History", "Review purchases and receipts.", Type.ORDER_HISTORY, "orderHistory"));
+
+		actionsPanel.add(createAction("Menu Management", "Manage products and pricing.", Type.MENU, "menu"));
+
+		actionsPanel
+				.add(createAction("Customer Management", "Manage customer information.", Type.CUSTOMERS, "customers"));
 
 		actionsPanel.add(createAction("Reports", "Review business performance.", Type.REPORTS, "reports"));
 

@@ -69,4 +69,112 @@ public class CustomizationDAO {
 
 		return options;
 	}
+
+	/**
+	 * Replaces a product's customization options with the defaults for its
+	 * category. Uses the caller's transaction so the product and recipe are saved
+	 * together.
+	 */
+	void replaceCategoryCustomizations(Connection connection, int menuItemId, String category) throws SQLException {
+
+		if (!List.of("Coffee", "Tea", "Refreshers", "Bakery", "Holiday").contains(category)) {
+			throw new IllegalArgumentException("Invalid product category.");
+		}
+
+		String deleteSql = "DELETE FROM menu_item_customizations WHERE menu_item_id = ?";
+
+		try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+			statement.setInt(1, menuItemId);
+			statement.executeUpdate();
+		}
+
+		// Bakery products have no drink customizations.
+		if ("Bakery".equals(category)) {
+			return;
+		}
+
+		String selectSql = """
+				SELECT customization_id, customization_type, name
+				FROM customization_options
+				WHERE is_active = TRUE
+				""";
+
+		String insertSql = """
+				INSERT INTO menu_item_customizations
+				    (menu_item_id, customization_id, default_quantity)
+				VALUES (?, ?, ?)
+				""";
+
+		List<String> requiredDefaults = new ArrayList<>(List.of("Size", "Temperature", "Sweetness"));
+
+		if ("Refreshers".equals(category)) {
+			requiredDefaults.addAll(List.of("Refresher Base", "Ice"));
+		} else if ("Holiday".equals(category)) {
+			requiredDefaults.add("Milk");
+		}
+
+		try (PreparedStatement select = connection.prepareStatement(selectSql);
+				PreparedStatement insert = connection.prepareStatement(insertSql)) {
+
+			try (ResultSet results = select.executeQuery()) {
+
+				while (results.next()) {
+
+					String type = results.getString("customization_type");
+					String name = results.getString("name");
+
+					if (!isCategoryOption(category, type, name)) {
+						continue;
+					}
+
+					boolean selected = isCategoryDefault(category, type, name);
+
+					insert.setInt(1, menuItemId);
+					insert.setInt(2, results.getInt("customization_id"));
+					insert.setInt(3, selected ? 1 : 0);
+					insert.addBatch();
+
+					if (selected) {
+						requiredDefaults.remove(type);
+					}
+				}
+			}
+
+			if (!requiredDefaults.isEmpty()) {
+				throw new SQLException("Missing default customization options: " + requiredDefaults);
+			}
+
+			insert.executeBatch();
+		}
+	}
+
+	/**
+	 * Determines which customization options are available to a new product.
+	 */
+	private boolean isCategoryOption(String category, String type, String name) {
+
+		return switch (type) {
+		case "Size", "Milk", "Sweetness", "Ice", "Syrup", "Cold Foam", "Drizzle", "Topping" -> true;
+		case "Temperature" -> !"Refreshers".equals(category) || "Iced".equals(name);
+		case "Refresher Base" -> "Refreshers".equals(category);
+		case "Espresso Shot" -> "Coffee".equals(category) || "Holiday".equals(category);
+		default -> false;
+		};
+	}
+
+	/**
+	 * Determines which selections are included in the standard category recipe.
+	 */
+	private boolean isCategoryDefault(String category, String type, String name) {
+
+		return switch (type) {
+		case "Size" -> "Small (12 oz)".equals(name);
+		case "Temperature" -> ("Refreshers".equals(category) ? "Iced" : "Hot").equals(name);
+		case "Milk" -> "Holiday".equals(category) && "Whole Milk".equals(name);
+		case "Refresher Base" -> "Refreshers".equals(category) && "Water".equals(name);
+		case "Sweetness" -> "Regular".equals(name);
+		case "Ice" -> "Refreshers".equals(category) && "Regular".equals(name);
+		default -> false;
+		};
+	}
 }
